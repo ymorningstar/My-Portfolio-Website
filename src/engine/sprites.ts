@@ -32,7 +32,7 @@ const drawAtlas = (ctx: Ctx, name: string, x: number, y: number, width: number, 
 };
 
 /** One idle-derived scale and feet anchoring for every supplied sprite frame. */
-export function drawCharacter(ctx: Ctx, animation: PhysicsSnapshot['animation'], centerX: number, bottomY: number, facing: number, time: number, grounded: boolean) {
+export function drawCharacter(ctx: Ctx, animation: PhysicsSnapshot['animation'], centerX: number, bottomY: number, facing: number, time: number, grounded: boolean, squash = 1) {
   const assets = getLoadedAssets();
   const runFrame = Math.floor(time * 10) % 4;
   const frameIndex = animation === 'violin' ? 5 : animation === 'jump' ? 4 : animation === 'run' ? runFrame + 1 : 0;
@@ -40,9 +40,11 @@ export function drawCharacter(ctx: Ctx, animation: PhysicsSnapshot['animation'],
   // The core loader gates the scene until all six real frames exist. Never
   // substitute a procedural silhouette during startup or a failed frame slice.
   if (!custom?.width || !custom.height) return;
+  // The base scale never changes; squash only breathes ±5% around it and always
+  // anchors at the soles, so the black shoes stay flush with the terrain.
   const scale = getCharacterScale();
-  const drawWidth = Math.max(1, Math.round(custom.width * scale));
-  const drawHeight = Math.max(1, Math.round(custom.height * scale));
+  const drawWidth = Math.max(1, Math.round(custom.width * scale / Math.sqrt(squash)));
+  const drawHeight = Math.max(1, Math.round(custom.height * scale * squash));
   const drawY = Math.round(bottomY - drawHeight + (grounded ? 1 : 0));
   ctx.save();
   ctx.translate(Math.round(centerX + (facing < 0 ? drawWidth / 2 : -drawWidth / 2)), drawY);

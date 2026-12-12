@@ -13,10 +13,10 @@ export default function FinaleOverlay({ locale, onReplay }: Props) {
     <blockquote>{t.opening.quote}</blockquote>
     <p className="modal-copy">{t.finale.message}</p>
     <div className="finale-links">
-      <a href={portfolio.links.github} target="_blank" rel="noreferrer"><Icon name="github" />ymorningstar<Icon name="external" /></a>
-      <a href={portfolio.links.instagram} target="_blank" rel="noreferrer"><Icon name="instagram" />just.morningstarx<Icon name="external" /></a>
+      <a href={portfolio.links.github} target="_blank" rel="noreferrer"><Icon name="github" />ymorningstar</a>
+      <a href={portfolio.links.instagram} target="_blank" rel="noreferrer"><Icon name="instagram" />just.morningstarx</a>
       <a href={portfolio.links.email}><Icon name="mail" />hi@youssif.is-a.dev</a>
-      <a href={portfolio.links.cv} target="_blank" rel="noreferrer"><Icon name="file" />{t.finale.cv}<Icon name="external" /></a>
+      <a href={portfolio.links.cv} target="_blank" rel="noreferrer"><Icon name="file" />{t.finale.cv}</a>
     </div>
     <button className="pixel-button" onClick={onReplay}><Icon name="replay" />{t.finale.restart}</button>
   </article></section>;

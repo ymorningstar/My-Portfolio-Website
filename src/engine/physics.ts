@@ -1,6 +1,7 @@
 import { levels } from '../data/levels';
 import type { WorldId } from '../data/types';
 import { bindSplitControls, type MoveDirection } from './controls';
+import { PipeWarp } from './warp';
 
 type Level = (typeof levels)[number];
 type Rect = { x: number; y: number; width: number; height: number; id: string; block?: string; destination?: WorldId };
@@ -30,37 +31,60 @@ export interface PhysicsCallbacks {
 
 const WIDTH = 32;
 const HEIGHT = 48;
+/** One fixed simulation step: 120 Hz, independent of display refresh rate. */
+export const FIXED_DT = 1 / 120;
 const SPEED = 235;
-const ACCEL = 1700;
+const ACCEL = SPEED / 0.16; // ~160 ms from standstill to full run.
+const DECEL = SPEED / 0.12; // ~120 ms from full run to a dead stop, no ice.
+const TURN_ACCEL = ACCEL * 2.4; // Snappy direction flips without feeling robotic.
 const GRAVITY = 1700;
+const APEX_GRAVITY = GRAVITY * 0.72; // A short weightless hang at the crest.
+const FALL_GRAVITY = GRAVITY * 1.35; // Confident, readable descent.
 const JUMP_SPEED = 660;
+const MAX_FALL = 980;
+const COYOTE_TIME = 0.09;
+const JUMP_BUFFER = 0.12;
 const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, value));
-const ease = (value: number) => { const t = clamp(value); return t * t * (3 - 2 * t); };
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const approach = (value: number, target: number, amount: number) => value < target ? Math.min(value + amount, target) : Math.max(value - amount, target);
-const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+const overlaps = (a: RectLike, b: RectLike) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+type RectLike = { x: number; y: number; width: number; height: number };
+type Player = { x: number; y: number; width: number; height: number; vx: number; vy: number; facing: -1 | 1; grounded: boolean };
 
 export class PhysicsEngine {
   private index = 0;
-  private player = { x: 0, y: 0, width: WIDTH, height: HEIGHT, vx: 0, vy: 0, facing: 1 as -1 | 1, grounded: true };
+  private player: Player = { x: 0, y: 0, width: WIDTH, height: HEIGHT, vx: 0, vy: 0, facing: 1, grounded: true };
+  /** Position at the start of the last fixed step, used for render interpolation. */
+  private previous = { x: 0, y: 0 };
+  private accumulator = 0;
+  private alpha = 0;
   private direction: MoveDirection = 0;
-  private jumpQueued = false;
+  private coyote = 0;
+  private jumpBuffer = 0;
   private paused = false;
   private coins = 0;
   private eventId = 0;
   private particles: ParticleEvent[] = [];
   private used = new Map<WorldId, Set<string>>();
+  private solidsByWorld = new Map<string, Rect[]>();
   private nearbyPortal: PhysicsSnapshot['nearbyPortal'] = null;
-  private warp: { elapsed: number; from: number; to: number; startX: number; startY: number; targetX: number; pipeY: number; pipeSfx: boolean } | null = null;
+  private warp: PipeWarp | null = null;
   private flag = { elapsed: 0, active: false, finished: false, lastFirework: 0 };
 
-  constructor(private callbacks: PhysicsCallbacks = {}) { this.placeAtSpawn(); }
+  constructor(private callbacks: PhysicsCallbacks = {}) {
+    for (const level of levels) this.solidsByWorld.set(level.id, this.buildSolids(level));
+    this.placeAtSpawn();
+  }
 
   getState(): PhysicsSnapshot {
     const level = levels[this.index];
-    const playingViolin = this.index === 4 && !this.direction && this.player.grounded && Math.abs(this.player.vx) < 1 && !this.warp && !this.flag.active && !this.flag.finished;
-    const animation = this.warp ? (this.warp.elapsed < 0.28 ? 'jump' : 'pipe') : this.flag.active ? 'flagpole' : playingViolin ? 'violin' : !this.player.grounded ? 'jump' : Math.abs(this.player.vx) > 8 ? 'run' : 'idle';
+    const p = this.player;
+    const playingViolin = this.index === 4 && !this.direction && p.grounded && Math.abs(p.vx) < 1 && !this.warp && !this.flag.active && !this.flag.finished;
+    const animation = this.warp ? (this.warp.elapsed < 0.28 ? 'jump' : 'pipe') : this.flag.active ? 'flagpole' : playingViolin ? 'violin' : !p.grounded ? 'jump' : Math.abs(p.vx) > 8 ? 'run' : 'idle';
     return {
-      currentBiomeIndex: this.index, worldId: level.id, player: { ...this.player }, animation,
+      currentBiomeIndex: this.index, worldId: level.id, animation,
+      // Render one fixed step behind the simulation, between the last two states.
+      player: { x: lerp(this.previous.x, p.x, this.alpha), y: lerp(this.previous.y, p.y, this.alpha), width: p.width, height: p.height, vx: p.vx, vy: p.vy, facing: p.facing, grounded: p.grounded },
       direction: this.direction,
       nearbyPortal: this.nearbyPortal ? { ...this.nearbyPortal } : null,
       pipeWarp: this.warp ? {
@@ -68,8 +92,7 @@ export class PhysicsEngine {
         phase: this.warp.elapsed < 0.28 ? 'approach' : this.warp.elapsed < 0.70 ? 'sink' : this.warp.elapsed < 0.98 ? 'wipe' : 'emerge',
         pipeTopY: this.warp.elapsed < 0.70 ? this.warp.pipeY : (levels[this.index].entryPipe?.y ?? this.warp.pipeY),
         clip: (this.warp.elapsed >= 0.28 && this.warp.elapsed < 0.70) || (this.warp.elapsed >= 0.98 && this.warp.elapsed < 1.18),
-        from: levels[this.warp.from].id,
-        to: levels[this.warp.to].id,
+        from: levels[this.warp.from].id, to: levels[this.warp.to].id,
       } : null,
       isPlayingViolin: playingViolin, particles: [...this.particles], usedBlockIds: [...(this.used.get(level.id) ?? [])],
       coins: this.coins, flagpole: { active: this.flag.active, progress: this.flag.finished ? 1 : clamp(this.flag.elapsed / 2.7), finished: this.flag.finished }, paused: this.paused,
@@ -77,7 +100,7 @@ export class PhysicsEngine {
   }
 
   setDirection(direction: MoveDirection) { this.direction = direction; }
-  jump() { if (!this.warp && !this.flag.active && !this.paused) this.jumpQueued = true; }
+  jump() { if (!this.warp && !this.flag.active && !this.paused) this.jumpBuffer = JUMP_BUFFER; }
   setPaused(paused: boolean) { this.paused = paused; if (paused) this.direction = 0; }
   bindControls(element: HTMLElement) {
     return bindSplitControls(element, { onDirection: (direction) => this.setDirection(direction), onJump: () => this.jump() });
@@ -89,7 +112,8 @@ export class PhysicsEngine {
     this.index = worldIndex;
     this.warp = null;
     this.flag = { elapsed: 0, active: false, finished: false, lastFirework: 0 };
-    this.jumpQueued = false;
+    this.jumpBuffer = 0;
+    this.coyote = 0;
     this.direction = 0;
     this.placeAtSpawn();
     this.updateNearby();
@@ -98,56 +122,72 @@ export class PhysicsEngine {
 
   update(deltaSeconds: number) {
     if (this.paused || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
-    this.particles = [];
-    let remaining = Math.min(deltaSeconds, 0.25);
-    while (remaining > 0) {
-      const dt = Math.min(remaining, 1 / 120);
-      this.step(dt);
-      remaining -= dt;
+    this.accumulator += Math.min(deltaSeconds, 0.05);
+    let stepped = false;
+    while (this.accumulator >= FIXED_DT) {
+      if (!stepped) { this.particles = []; stepped = true; }
+      this.previous.x = this.player.x;
+      this.previous.y = this.player.y;
+      this.step(FIXED_DT);
+      this.accumulator -= FIXED_DT;
     }
+    this.alpha = this.accumulator / FIXED_DT;
   }
+
+  private snapInterpolation() { this.previous.x = this.player.x; this.previous.y = this.player.y; }
 
   private placeAtSpawn() {
     const level = levels[this.index];
     Object.assign(this.player, { x: level.spawn.x, y: level.groundY - HEIGHT, vx: 0, vy: 0, grounded: true });
+    this.snapInterpolation();
     this.nearbyPortal = null;
   }
 
-  private solids(level: Level): Rect[] {
+  private buildSolids(level: Level): Rect[] {
     return [
       ...level.pipes.map((pipe) => ({ ...pipe, destination: pipe.destination as WorldId })),
       ...(level.entryPipe ? [{ ...level.entryPipe, destination: undefined }] : []),
       ...level.blocks.filter((block) => block.kind !== 'coin').map((block) => ({ ...block, block: block.kind as string })),
     ];
   }
+  private solids(level: Level): Rect[] { return this.solidsByWorld.get(level.id) ?? []; }
 
   private step(dt: number) {
     if (this.warp) { this.stepWarp(dt); return; }
     if (this.flag.active) { this.stepFlag(dt); return; }
     const level = levels[this.index];
+    const solids = this.solids(level);
     const p = this.player;
     const direction = this.direction;
+    this.coyote = p.grounded ? COYOTE_TIME : Math.max(0, this.coyote - dt);
+    this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
     if (direction) {
-      p.vx = approach(p.vx, direction * SPEED, ACCEL * dt);
+      // Turning against momentum bites harder than accelerating from rest.
+      const turning = p.vx !== 0 && Math.sign(p.vx) !== direction;
+      p.vx = approach(p.vx, direction * SPEED, (turning ? TURN_ACCEL : ACCEL) * dt);
       p.facing = direction;
-    } else p.vx = approach(p.vx, 0, ACCEL * 1.35 * dt);
-    if (this.jumpQueued || (p.grounded && direction && this.shouldAutoJump(level, direction))) this.startJump();
-    this.jumpQueued = false;
+    } else p.vx = approach(p.vx, 0, DECEL * dt);
+    if (this.jumpBuffer > 0 && (p.grounded || this.coyote > 0)) this.startJump();
+    else if (p.grounded && direction && this.shouldAutoJump(level, direction, solids)) this.startJump();
     const previous = { x: p.x, y: p.y, bottom: p.y + HEIGHT };
     p.x = clamp(p.x + p.vx * dt, 0, level.width - WIDTH);
-    for (const solid of this.solids(level)) {
+    const sweptLeft = Math.min(previous.x, p.x);
+    const sweptRight = Math.max(previous.x, p.x) + WIDTH;
+    for (const solid of solids) {
       if (!overlaps(p, solid)) continue;
       if (solid.destination && direction === 1 && p.grounded && previous.x + WIDTH <= solid.x + 5) { this.startWarp(solid); return; }
       if (p.vx > 0 && previous.x + WIDTH <= solid.x + 5) { p.x = solid.x - WIDTH; p.vx = 0; }
       else if (p.vx < 0 && previous.x >= solid.x + solid.width - 5) { p.x = solid.x + solid.width; p.vx = 0; }
     }
-    p.vy = Math.min(p.vy + GRAVITY * dt, 950);
+    // Asymmetric arc: brisk rise, a breath at the apex, a confident fall.
+    const gravity = p.vy < 0 ? (Math.abs(p.vy) < 45 ? APEX_GRAVITY : GRAVITY) : FALL_GRAVITY;
+    p.vy = Math.min(p.vy + gravity * dt, MAX_FALL);
     p.y += p.vy * dt;
     p.grounded = false;
     if (p.vy >= 0) {
       let floor: number = level.groundY;
       let landing: Rect | null = null;
-      for (const solid of this.solids(level)) {
+      for (const solid of solids) {
         if (p.x + WIDTH > solid.x && p.x < solid.x + solid.width && previous.bottom <= solid.y + 8 && p.y + HEIGHT >= solid.y) {
           if (solid.y < floor) { floor = solid.y; landing = solid; }
         }
@@ -156,14 +196,16 @@ export class PhysicsEngine {
         p.y = floor - HEIGHT;
         p.vy = 0;
         p.grounded = true;
+        this.coyote = COYOTE_TIME;
         if (landing?.block === 'question' && !this.isUsed(landing.id)) {
           const block = level.blocks.find((item) => item.id === landing?.id && item.kind === 'question');
           if (block) this.hitBlock(block as Extract<Level['blocks'][number], { kind: 'question' | 'brick' }>);
         }
       }
     } else {
+      // Swept head check: the body's full horizontal travel still bonks a block.
       for (const block of level.blocks) {
-        if (block.kind === 'coin' || p.x + WIDTH <= block.x || p.x >= block.x + block.width) continue;
+        if (block.kind === 'coin' || sweptRight <= block.x || sweptLeft >= block.x + block.width) continue;
         if (previous.y >= block.y + block.height - 10 && p.y <= block.y + block.height) {
           p.y = block.y + block.height;
           p.vy = 90;
@@ -175,10 +217,8 @@ export class PhysicsEngine {
     if (p.y > level.groundY + 160) this.placeAtSpawn();
     for (const block of level.blocks) {
       const swept = {
-        x: Math.min(previous.x, p.x) - 26,
-        y: Math.min(previous.y, p.y) - 26,
-        width: Math.abs(p.x - previous.x) + WIDTH + 52,
-        height: Math.abs(p.y - previous.y) + HEIGHT + 52,
+        x: Math.min(previous.x, p.x) - 26, y: Math.min(previous.y, p.y) - 26,
+        width: Math.abs(p.x - previous.x) + WIDTH + 52, height: Math.abs(p.y - previous.y) + HEIGHT + 52,
       };
       if (block.kind === 'coin' && !this.isUsed(block.id) && overlaps(swept, block)) {
         this.markUsed(block.id);
@@ -191,14 +231,14 @@ export class PhysicsEngine {
     this.updateNearby();
   }
 
-  private shouldAutoJump(level: Level, direction: Exclude<MoveDirection, 0>) {
+  private shouldAutoJump(level: Level, direction: Exclude<MoveDirection, 0>, solids: Rect[]) {
     const p = this.player;
     const coinAhead = level.blocks.some((block) => {
       if (block.kind !== 'coin' || this.isUsed(block.id)) return false;
       const ahead = direction === 1 ? block.x - (p.x + WIDTH) : p.x - (block.x + block.width);
       return ahead >= -8 && ahead <= 56 && block.y + block.height < p.y && p.y - block.y - block.height < 150;
     });
-    return coinAhead || this.solids(level).some((solid) => {
+    return coinAhead || solids.some((solid) => {
       if (solid.destination && direction === 1) return false;
       const ahead = direction === 1 ? solid.x - (p.x + WIDTH) : p.x - (solid.x + solid.width);
       if (ahead < -8 || ahead > 56) return false;
@@ -211,9 +251,11 @@ export class PhysicsEngine {
   }
 
   private startJump() {
-    if (!this.player.grounded) return;
+    if (!this.player.grounded && this.coyote <= 0) return;
     this.player.vy = -JUMP_SPEED;
     this.player.grounded = false;
+    this.coyote = 0;
+    this.jumpBuffer = 0;
     this.callbacks.onSfx?.('jump');
   }
 
@@ -233,10 +275,7 @@ export class PhysicsEngine {
     if (!pipe.destination) return;
     const to = levels.findIndex((level) => level.id === pipe.destination);
     if (to < 0) return;
-    this.warp = {
-      elapsed: 0, from: this.index, to, startX: this.player.x, startY: this.player.y,
-      targetX: pipe.x + (pipe.width - WIDTH) / 2, pipeY: pipe.y, pipeSfx: false,
-    };
+    this.warp = new PipeWarp(this.index, to, this.player.x, this.player.y, pipe.x + (pipe.width - WIDTH) / 2, pipe.y);
     this.player.vx = 0;
     this.player.vy = 0;
     this.nearbyPortal = null;
@@ -246,63 +285,20 @@ export class PhysicsEngine {
   private stepWarp(dt: number) {
     const warp = this.warp;
     if (!warp) return;
-    warp.elapsed = Math.min(1.4, warp.elapsed + dt);
-    const p = this.player;
-    const entry = levels[warp.to].entryPipe;
-    if (warp.elapsed < 0.28) {
-      // Phase 1: a clean parabolic hop from the ground onto the pipe rim.
-      const t = ease(warp.elapsed / 0.28);
-      p.x = warp.startX + (warp.targetX - warp.startX) * t;
-      p.y = warp.startY + (warp.pipeY - HEIGHT - warp.startY) * t - Math.sin((warp.elapsed / 0.28) * Math.PI) * 54;
-      p.grounded = false;
-    } else if (warp.elapsed < 0.70) {
-      // Phase 2: sink into the pipe with the body clipped below the rim.
-      const t = ease((warp.elapsed - 0.28) / 0.42);
-      p.x = warp.targetX;
-      p.y = warp.pipeY - HEIGHT + (HEIGHT + 36) * t;
-      p.grounded = false;
-      if (!warp.pipeSfx) { warp.pipeSfx = true; this.callbacks.onSfx?.('pipe'); }
-    } else if (warp.elapsed < 0.98) {
-      // Phase 3: the iris closes on the old world and opens inside the destination pipe.
-      if (this.index !== warp.to) {
-        this.index = warp.to;
-        this.callbacks.onWorldChange?.(this.index);
-      }
-      p.x = (entry?.x ?? 0) + ((entry?.width ?? 104) - WIDTH) / 2;
-      p.y = (entry?.y ?? 416) + 36;
-      p.grounded = false;
-    } else {
-      // Phase 4: rise out of the destination pipe, then hop onto the ground.
-      const entryX = entry?.x ?? 0;
-      const entryY = entry?.y ?? 416;
-      const entryW = entry?.width ?? 104;
-      const center = entryX + (entryW - WIDTH) / 2;
-      const local = (warp.elapsed - 0.98) / 0.42;
-      if (local < 0.45) {
-        const rise = ease(local / 0.45);
-        p.x = center;
-        p.y = entryY + 36 + (entryY - HEIGHT - (entryY + 36)) * rise;
-      } else {
-        const hop = ease((local - 0.45) / 0.55);
-        const endX = entryX + entryW + 10;
-        p.x = center + (endX - center) * hop;
-        p.y = entryY - HEIGHT + (levels[this.index].groundY - entryY) * hop - Math.sin(hop * Math.PI) * 22;
-      }
-      p.grounded = false;
-    }
-    if (warp.elapsed >= 1.4) {
-      this.warp = null;
-      p.x = (entry?.x ?? 0) + (entry?.width ?? 104) + 10;
-      p.y = levels[this.index].groundY - HEIGHT;
-      p.grounded = true;
-      this.updateNearby();
-    }
+    const result = warp.advance(dt, this.player, this.index, {
+      onWorldChange: (index) => this.callbacks.onWorldChange?.(index),
+      onPipeSfx: () => this.callbacks.onSfx?.('pipe'),
+      onSnap: () => this.snapInterpolation(),
+    });
+    this.index = result.index;
+    if (result.finished) { this.warp = null; this.updateNearby(); }
   }
 
   private startFlag() {
     this.flag = { elapsed: 0, active: true, finished: false, lastFirework: 0.65 };
     Object.assign(this.player, { x: (levels[4].flagpole?.x ?? this.player.x) - WIDTH / 2, vx: 0, vy: 0, grounded: false });
     this.nearbyPortal = null;
+    this.snapInterpolation();
     this.callbacks.onSfx?.('flagpole');
   }
 

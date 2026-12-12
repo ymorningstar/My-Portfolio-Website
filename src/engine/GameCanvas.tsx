@@ -71,27 +71,33 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     if (!canvas || !frame) return;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
-    let width = 1;
-    let height = 1;
-    let zoom = 1;
+    let width = 1; let height = 1; let zoom = 1;
     let raf = 0;
     let last = performance.now();
-    let cameraX = 0;
+    let cameraX = 0; let cameraVelocity = 0; let lookAhead = 0;
     let elapsed = 0;
     let press: Press | null = null;
     let particles: Spark[] = [];
     let floaters: Floater[] = [];
     let previousWorld = 0;
     let lastNote = 0;
+    let lastParticleId = 0;
+    let squash = 1;
+    let stepTimer = 0;
     const blockBounce = new Map<string, number>();
-    let wasGrounded = true;
-    let previousVy = 0;
-    let previousDirection: -1 | 0 | 1 = 0;
-    let directionSince = 0;
+    let wasGrounded = true; let previousVy = 0;
+    let previousDirection: -1 | 0 | 1 = 0; let directionSince = 0;
     const camera: Camera = { x: 0, zoom: 1, viewWidth: 1 };
     const engine = createPhysicsEngine({
       onSfx: (name) => audio.playSfx(name),
-      onWorldChange: (index) => { cameraX = levels[index]?.entryPipe ? 0 : levels[index]?.spawn.x ?? 0; audio.setWorldTrack(index); if (index === 4) void loadCarAssets(); worldChangeRef.current?.(index); },
+      onWorldChange: (index) => {
+        cameraX = levels[index]?.entryPipe ? 0 : levels[index]?.spawn.x ?? 0;
+        cameraVelocity = 0;
+        lookAhead = 0;
+        audio.setWorldTrack(index);
+        if (index === 4) void loadCarAssets();
+        worldChangeRef.current?.(index);
+      },
       onFinale: () => finaleRef.current?.(),
     });
     engineRef.current = engine;
@@ -148,7 +154,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     frame.addEventListener('lostpointercapture', cancel);
 
     const draw = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 0.25);
+      const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       elapsed += dt;
       engine.update(dt);
@@ -156,8 +162,14 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       const level = levels[state.currentBiomeIndex];
       const t = getTranslation(localeRef.current);
       if (!journeyFlagRef.current && state.player.x > level.spawn.x + 4) { journeyFlagRef.current = true; journeyStartRef.current?.(); }
-      const target = clamp(state.player.x + 16 - camera.viewWidth * 0.36, 0, Math.max(0, level.width - camera.viewWidth));
-      cameraX += (target - cameraX) * (1 - Math.exp(-dt * 8));
+      // Critically damped follow with a soft directional look-ahead: no lag spikes, no jitter.
+      lookAhead += (state.direction * 46 - lookAhead) * (1 - Math.exp(-dt * 3.2));
+      const target = clamp(state.player.x + 16 + lookAhead - camera.viewWidth * 0.36, 0, Math.max(0, level.width - camera.viewWidth));
+      const omega = 9;
+      cameraVelocity += (-2 * omega * cameraVelocity - omega * omega * (cameraX - target)) * dt;
+      cameraX += cameraVelocity * dt;
+      const limit = Math.max(0, level.width - camera.viewWidth);
+      if (cameraX < 0 || cameraX > limit) { cameraX = clamp(cameraX, 0, limit); cameraVelocity = 0; }
       camera.x = cameraX;
       const dpr = canvas.width / width;
       ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
@@ -183,14 +195,34 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
           drawBlock(ctx, used ? 'used' : block.kind, x, block.y + hop, block.width, elapsed, level.id === 'underground');
         }
       }
-      // Landing dust: impact strength scales with fall speed, never with art size.
+      // Landing juice: soft dust scaled by fall speed, plus a subtle anchored squash.
       if (!wasGrounded && state.player.grounded && previousVy > 240) {
-        for (let i = 0; i < 6; i++) particles.push({ x: state.player.x + 16 + (i - 2.5) * 7, y: state.player.y + state.player.height - 3, vx: (i - 2.5) * 26, vy: -16 - (i % 3) * 9, born: elapsed, color: '#E8E2D4', life: 0.45 });
+        const strength = Math.min(1, previousVy / 760);
+        squash = 1 - 0.055 * strength;
+        const count = 4 + Math.round(strength * 4);
+        for (let i = 0; i < count; i++) {
+          const spread = (i - (count - 1) / 2) * 6;
+          particles.push({ x: state.player.x + 16 + spread, y: state.player.y + state.player.height - 3, vx: spread * 3.4, vy: -12 - (i % 3) * 8, born: elapsed, color: '#E8E2D4', life: 0.4 + (i % 2) * 0.08 });
+        }
       }
+      // Takeoff stretch: the same feet-anchored sprite, momentarily tall and narrow.
+      if (wasGrounded && !state.player.grounded && state.player.vy < 0) squash = 1.045;
+      squash += (1 - squash) * (1 - Math.exp(-dt * 15));
+      // Rhythmic footstep puffs while running; tied to ground speed, not frame rate.
+      const speedRatio = Math.abs(state.player.vx) / 235;
+      if (state.player.grounded && speedRatio > 0.25) {
+        stepTimer += dt * (0.7 + speedRatio * 1.3);
+        if (stepTimer > 0.24) {
+          stepTimer = 0;
+          particles.push({ x: state.player.x + 16 - state.player.facing * 12, y: state.player.y + state.player.height - 2, vx: -state.player.facing * 20, vy: -14, born: elapsed, color: '#E4DECF', life: 0.28 });
+        }
+      } else stepTimer = 0.24;
       wasGrounded = state.player.grounded;
       previousVy = state.player.vy;
       const newParticles = state.particles;
       for (const particle of newParticles) {
+        if (particle.id <= lastParticleId) continue;
+        lastParticleId = particle.id;
         if (particle.kind === 'firework') {
           const colors = ['#FDE68A', '#7DD3FC', '#F4C95D', '#FFF4C2', '#F472B6', '#A5F3FC', '#FDBA74'];
           for (let i = 0; i < 24; i++) {
@@ -274,7 +306,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         ctx.rect(0, 0, camera.viewWidth * WORLD_SCALE, warp.pipeTopY * WORLD_SCALE);
         ctx.clip();
       }
-      drawCharacter(ctx, state.animation, playerCenter, playerBottom, state.player.facing, elapsed, state.player.grounded);
+      drawCharacter(ctx, state.animation, playerCenter, playerBottom, state.player.facing, elapsed, state.player.grounded, squash);
       if (clipped) ctx.restore();
       if (warp?.phase === 'wipe') {
         const t = Math.min(1, Math.max(0, (warp.progress * 1.4 - 0.70) / 0.28));

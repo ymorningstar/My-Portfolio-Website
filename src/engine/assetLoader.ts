@@ -148,6 +148,7 @@ export function loadCoreAssets(): Promise<GameAssets> {
       throw new Error('The character sprite sheet could not be prepared.');
     }
     currentAssets = { tiles, characterFrames, carFrames: [] };
+    prepareBiomeTiles(tiles);
     return currentAssets;
   });
   return loaded;
@@ -162,11 +163,54 @@ export function loadCarAssets(): Promise<HTMLCanvasElement[]> {
   return carFramesPromise;
 }
 
-export function drawTile(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, time = 0) {
+type Ramp = readonly [string, string, string];
+/** Luminance ramps: authentic Mario shading, re-lit in each biome's own palette. */
+const BIOME_RAMPS: Record<string, Ramp> = {
+  'engine-room': ['#08141C', '#1E4E5E', '#6FB9BC'],
+  underground: ['#0A1014', '#22453A', '#5FA37E'],
+  showcase: ['#191233', '#4A3570', '#C9A64B'],
+  beyond: ['#141B18', '#4E5638', '#C89554'],
+};
+const biomeSheets = new Map<string, HTMLCanvasElement>();
+
+type RGB = [number, number, number];
+const hexToRgb = (value: string): RGB => [parseInt(value.slice(1, 3), 16), parseInt(value.slice(3, 5), 16), parseInt(value.slice(5, 7), 16)];
+
+/** Pre-renders palette-mapped tile sheets once, at load, straight from the atlas pixels. */
+function prepareBiomeTiles(tiles: HTMLImageElement) {
+  for (const [biome, ramp] of Object.entries(BIOME_RAMPS)) {
+    const rgb = ramp.map(hexToRgb) as [RGB, RGB, RGB];
+    const sheet = document.createElement('canvas');
+    sheet.width = tiles.naturalWidth;
+    sheet.height = tiles.naturalHeight;
+    const ctx = sheet.getContext('2d', { willReadFrequently: true });
+    if (!ctx) continue;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tiles, 0, 0);
+    const data = ctx.getImageData(0, 0, sheet.width, sheet.height);
+    const pixels = data.data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const alpha = pixels[i + 3] ?? 0;
+      if (alpha < 8) continue;
+      const lum = ((pixels[i] ?? 0) * 0.2126 + (pixels[i + 1] ?? 0) * 0.7152 + (pixels[i + 2] ?? 0) * 0.0722) / 255;
+      const scaled = Math.min(0.999, lum) * 2;
+      const index = scaled < 1 ? 0 : 1;
+      const local = scaled - index;
+      const from = rgb[index];
+      const to = rgb[index + 1];
+      for (let channel = 0; channel < 3; channel++) pixels[i + channel] = from[channel] + (to[channel] - from[channel]) * local;
+    }
+    ctx.putImageData(data, 0, 0);
+    biomeSheets.set(biome, sheet);
+  }
+}
+
+export function drawTile(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, time = 0, biome?: string) {
   if (!currentAssets.tiles) return false;
   const source = tileRect(name, time);
   if (!source) return false;
-  ctx.drawImage(currentAssets.tiles, source.x * 16, source.y * 16, 16, 16, Math.round(x), Math.round(y), 16, 16);
+  const sheet = (biome ? biomeSheets.get(biome) : null) ?? currentAssets.tiles;
+  ctx.drawImage(sheet, source.x * 16, source.y * 16, 16, 16, Math.round(x), Math.round(y), 16, 16);
   return true;
 }
 

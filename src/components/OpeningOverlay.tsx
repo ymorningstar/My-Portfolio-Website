@@ -15,7 +15,7 @@ export default function OpeningOverlay({ locale, started }: Props) {
       <p className="opening-role">{t.role}</p>
       <blockquote className="opening-quote">{t.quote}</blockquote>
       <a className="boring-pill" href={portfolio.links.cv} target="_blank" rel="noreferrer" title={t.boringHint} tabIndex={started ? -1 : 0}>
-        <Icon name="file" /><span>{t.boringMode}</span><Icon name="external" className="boring-arrow" />
+        <Icon name="file" /><span>{t.boringMode}</span>
       </a>
     </div>
     <p className="opening-controls">
