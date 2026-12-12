@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { Chessboard } from 'react-chessboard';
 import type { Locale } from '../data/types';
 import { audio } from '../engine/audio';
+import { getTranslation } from '../data/i18n';
+import Icon from './Icon';
 import ModalShell from './ModalShell';
 
 const FEN = '5r1k/ppq1Nppp/7Q/8/8/4R3/5PPP/6K1 w - - 0 1';
-interface Props { locale: Locale; onClose: () => void }
-export default function ChessEasterEgg({ locale, onClose }: Props) {
+interface Props { locale: Locale; onClose: () => void; onContact: () => void }
+export default function ChessEasterEgg({ locale, onClose, onContact }: Props) {
   const game = useRef(new Chess(FEN));
   const [position, setPosition] = useState(FEN);
   const [selected, setSelected] = useState<Square | null>(null);
@@ -17,6 +19,7 @@ export default function ChessEasterEgg({ locale, onClose }: Props) {
   const [brilliant, setBrilliant] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ar = locale === 'ar';
+  const chessCopy = getTranslation(locale).chess;
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const reset = () => { if (timer.current) clearTimeout(timer.current); game.current = new Chess(FEN); setPosition(FEN); setSelected(null); setMessage(''); setSolved(false); setShake(false); setBrilliant(false); };
   const wrong = () => {
@@ -61,7 +64,12 @@ export default function ChessEasterEgg({ locale, onClose }: Props) {
     <p className="eyebrow">{ar ? 'مفاجأة مخفية' : 'HIDDEN EASTER EGG'}</p><h2>{ar ? 'وجدتها. كش مات في نقلتين.' : 'You found it. Mate in 2.'}</h2><p className="modal-copy">{ar ? 'الدور للأبيض — ابحث عن تضحية الملكة.' : 'White to move — find the queen sacrifice.'}</p>
     <div className={`chess-board-wrap ${shake ? 'shake' : ''} ${solved ? 'is-solved' : ''}`}><Chessboard options={{ position, boardOrientation: 'white', allowDragging: !solved && !timer.current, onPieceDrop, onSquareClick, squareStyles: selected ? { [selected]: { boxShadow: 'inset 0 0 0 4px #41d9e6' } } : {}, animationDurationInMs: 180, boardStyle: { borderRadius: 8, overflow: 'hidden' } }} /></div>
     <p className={`chess-feedback${brilliant ? ' brilliant' : ''}`} aria-live="polite">{message || (ar ? 'الأبيض يبدأ' : 'White to move')}</p>
-    {solved && <div className="secret-reveal"><strong>free for me</strong><p>{ar ? 'لا يجد ما يختبئ تحت السطح إلا العبقريون. لك مني كل الاحترام. — يوسف مورنينغستار' : 'Only the brilliant ones find what’s hidden beneath the surface. Respect. — Youssif Morningstar'}</p><div className="pixel-confetti" aria-hidden="true">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties} />)}</div></div>}
+    {solved && <div className="chess-victory" role="status">
+      <span className="chess-victory-mark"><Icon name="chess" /></span>
+      <h3>{chessCopy.brilliantFind}</h3>
+      <p>{chessCopy.contactReward}</p>
+      <button className="contact-submit" type="button" onClick={onContact}><Icon name="mail" /><span>{chessCopy.contactMe}</span></button>
+    </div>}
     <div className="modal-links"><button className="text-button" onClick={reset}>{ar ? 'إعادة اللغز' : 'RESET PUZZLE'}</button></div>
   </ModalShell>;
 }

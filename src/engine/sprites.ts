@@ -183,17 +183,42 @@ export function drawCoin(ctx: Ctx, x: number, y: number, size: number, time: num
   ctx.drawImage(image, Math.round(x + (size * 0.3) / 2), Math.round(y), size * 0.7, size);
 }
 
-export function drawChest(ctx: Ctx, x: number, y: number, width: number, height: number) {
-  const image = sprite('credentials-chest', 48, 48, (c) => {
-    rect(c, '#3B281D', 3, 12, 42, 32);
-    rect(c, '#A96B31', 6, 16, 36, 25);
-    rect(c, '#D59B48', 6, 12, 36, 9);
-    rect(c, '#F2C66D', 9, 13, 30, 3);
-    rect(c, '#563820', 6, 25, 36, 3);
-    rect(c, '#F7D989', 21, 21, 7, 12);
-    rect(c, '#49321E', 23, 24, 3, 5);
-  });
-  ctx.drawImage(image, x, y, width, height);
+export function drawChest(ctx: Ctx, x: number, y: number, width: number, height: number, open = 0, time = 0) {
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(width / 48, height / 48);
+  // The body stays planted; only the hinged lid travels, with a short overshoot.
+  const eased = Math.min(1, open * 1.14);
+  const lidY = 12 - eased * 15;
+  const lidH = 9 - eased * 5;
+  rect(ctx, '#3B281D', 3, 19, 42, 25);
+  rect(ctx, '#A96B31', 6, 21, 36, 20);
+  rect(ctx, '#D59B48', 6, 21, 36, 4);
+  rect(ctx, '#F2C66D', 9, 22, 30, 2);
+  rect(ctx, '#2B2118', 6, 17, 36, 6);
+  if (open > 0.08) {
+    rect(ctx, '#6E4B1F', 9, 18, 30, 4);
+    rect(ctx, '#FFD976', 12, 18, 24 * open, 2);
+  }
+  rect(ctx, '#3B281D', 3, lidY, 42, lidH + 3);
+  rect(ctx, '#C08338', 6, lidY + 2, 36, lidH);
+  rect(ctx, '#F2C66D', 9, lidY + 2, 30, 2);
+  rect(ctx, '#563820', 6, 29, 36, 3);
+  rect(ctx, '#F7D989', 21, 25, 7, 12);
+  rect(ctx, '#49321E', 23, 28, 3, 5);
+  if (open > 0.12) {
+    for (let i = 0; i < 5; i++) {
+      const phase = (time * 0.85 + i * 0.21) % 1;
+      const sx = 9 + i * 7 + Math.sin(time * 2 + i) * 3;
+      const sy = 16 - phase * 25;
+      const size = 1 + Math.sin(phase * Math.PI) * 2;
+      ctx.globalAlpha = open * Math.sin(phase * Math.PI);
+      rect(ctx, '#FFE59B', sx - size / 2, sy, size, 1);
+      rect(ctx, '#FFF4C7', sx, sy - size / 2, 1, size);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
 }
 
 export function clearSpriteCache() { cache.clear(); }

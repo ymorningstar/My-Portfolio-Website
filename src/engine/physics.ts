@@ -308,7 +308,8 @@ export class PhysicsEngine {
     if (this.flag.elapsed >= 0.75 && this.flag.elapsed < 2.45 && this.flag.elapsed - this.flag.lastFirework >= 0.17) {
       this.flag.lastFirework = this.flag.elapsed;
       const n = this.eventId;
-      this.emit({ kind: 'firework', x: 6470 + (Math.sin(n * 12.7) + 1) * 160, y: 80 + (Math.cos(n * 8.3) + 1) * 95 });
+      const flagX = levels[this.index].flagpole?.x ?? this.player.x;
+      this.emit({ kind: 'firework', x: flagX - 360 + (Math.sin(n * 12.7) + 1) * 260, y: 80 + (Math.cos(n * 8.3) + 1) * 95 });
     }
     if (this.flag.elapsed >= 2.7) {
       this.flag.active = false;
@@ -324,7 +325,7 @@ export class PhysicsEngine {
     const center = this.player.x + WIDTH / 2;
     const portals = [
       ...level.landmarks.map((item) => ({ id: item.id, kind: 'landmark' as const, x: item.x + item.width / 2, range: item.width / 2 + 90 })),
-      ...level.triggers.filter((item) => item.kind === 'modal' || item.kind === 'chess').map((item) => ({ id: item.id, kind: item.kind === 'chess' ? 'chess' as const : 'project' as const, x: item.x + item.width / 2, range: item.width / 2 + 65 })),
+      ...level.triggers.filter((item) => item.kind === 'chess').map((item) => ({ id: item.id, kind: 'chess' as const, x: item.x + item.width / 2, range: item.width / 2 + 65 })),
       ...level.pipes.map((item) => ({ id: item.id, kind: 'pipe' as const, x: item.x + item.width / 2, range: 150 })),
     ];
     const nearest = portals.filter((portal) => Math.abs(center - portal.x) <= portal.range).sort((a, b) => Math.abs(center - a.x) - Math.abs(center - b.x))[0];

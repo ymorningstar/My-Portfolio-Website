@@ -52,7 +52,7 @@ function drawPyramid(ctx: Ctx, item: Landmark, x: number) {
 }
 
 /** Midground landmarks only: celestial bodies and clouds have their own layers. */
-function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number) {
+function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, playerX: number) {
   const x = item.x - cameraX;
   const near = x + item.width >= -220 && x <= ctx.canvas.width + 220;
   if (!near) return;
@@ -99,7 +99,11 @@ function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number) {
         fill(ctx, i % 5 === 0 ? '#B77762' : item.color ?? '#557A63', cx, cy, 3, 3);
       }
       break;
-    case 'chest': drawChest(ctx, x, item.y, item.width, item.height); break;
+    case 'chest': {
+      const open = Math.max(0, Math.min(1, 1 - Math.abs(playerX - item.x - item.width / 2) / 190));
+      drawChest(ctx, x, item.y, item.width, item.height, open, time);
+      break;
+    }
     case 'portal': {
       fill(ctx, '#0E1124', x + 18, item.y + 8, item.width - 36, item.height - 8);
       fill(ctx, item.color ?? '#F4C95D', x + 9, item.y, item.width - 18, 8);
@@ -193,17 +197,30 @@ function drawTerrain(ctx: Ctx, level: WorldLevel, cameraX: number, width: number
   }
 }
 
+/** A grounded, restrained parking apron under the three unscaled-ratio car PNGs. */
+function drawGarage(ctx: Ctx, cameraX: number, groundY: number) {
+  const x = 2180 - cameraX;
+  fill(ctx, '#201F20', x, groundY - 15, 960, 15);
+  fill(ctx, '#444044', x, groundY - 15, 960, 2);
+  fill(ctx, '#C7B58C', x, groundY - 15, 960, 1);
+  for (let bay = 0; bay < 4; bay++) {
+    const bx = x + 55 + bay * 300;
+    fill(ctx, '#8E805F', bx, groundY - 5, 54, 2);
+  }
+}
+
 /** Back-to-front: sky → celestial → skyline → clouds → landmarks → terrain → flora → set-pieces. */
-export function drawBiome(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, height: number, time: number, flagProgress = 0) {
+export function drawBiome(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, height: number, time: number, flagProgress = 0, playerX = 0) {
   ctx.imageSmoothingEnabled = false;
   drawSkyGradient(ctx, level, width, height);
   drawCelestial(ctx, level, cameraX, width, height, time);
   drawBackdrop(ctx, level, cameraX, width, height, time);
   drawCloudLayer(ctx, level, cameraX, width, time);
-  for (const landmark of level.landmarks) drawLandmark(ctx, landmark, cameraX, time);
+  for (const landmark of level.landmarks) drawLandmark(ctx, landmark, cameraX, time, playerX);
   drawTerrain(ctx, level, cameraX, width, height, time);
   drawFlora(ctx, level, cameraX, width, time);
-  drawBiomeDetails(ctx, level, cameraX, width, time, flagProgress);
+  if (level.id === 'beyond') drawGarage(ctx, cameraX, level.groundY);
+  drawBiomeDetails(ctx, level, cameraX, width, flagProgress);
   for (const landmark of level.landmarks) {
     if (landmark.kind !== 'car') continue;
     const x = landmark.x - cameraX;

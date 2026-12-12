@@ -1,6 +1,5 @@
-import type { TriggerZone, WorldLevel } from '../data/levels';
+import type { WorldLevel } from '../data/levels';
 import { drawTile } from './assetLoader';
-import { EFFECT_TRIGGERS } from './world-effects';
 
 type Ctx = CanvasRenderingContext2D;
 const box = (ctx: Ctx, color: string, x: number, y: number, w: number, h: number) => {
@@ -16,33 +15,6 @@ const label = (ctx: Ctx, value: string, x: number, y: number, color = '#FFF4D6',
   ctx.fillStyle = color;
   ctx.fillText(value, Math.round(x), Math.round(y));
 };
-const SIGNS: Record<string, readonly [string, string, string]> = {
-  'origin-identity': ['YOUSSIF', 'MORNINGSTAR', 'CAIRO, EGYPT'],
-  'origin-story': ['CURIOSITY TO CRAFT', 'PRECISION · HUMANITY', 'BUILDING FROM ZERO'],
-  'origin-status': ['● OPEN TO GLOBAL', 'REMOTE ROLES', '& SELECT BUILDS'],
-  'origin-languages': ['LANGUAGES', 'AR · EN · ES · DE', 'NATIVE · B1'],
-  'origin-business': ['FOUNDER MINDSET', 'PRODUCT · COMMERCE', 'REAL PLATFORMS'],
-  'engine-reasoning': ['DEEP REASONING', 'AST ANALYSIS', 'Z3 SMT PROOFS'],
-  'engine-experience': ['VOIDEX AI · FOUNDER', 'CODEPULSE · CREATOR', 'DEALERSHIP · FULL-STACK'],
-  'security-credentials': ['CREDENTIALS', 'CONTINUOUS', 'LEARNING'],
-  'beyond-violin': ['VIOLIN & MUSIC', 'A DIFFERENT KIND', 'OF LANGUAGE'],
-  'beyond-books': ['BOOKS & PHILOSOPHY', 'BETTER QUESTIONS', 'DEEPER ANSWERS'],
-};
-
-function billboard(ctx: Ctx, trigger: TriggerZone, x: number, world: WorldLevel, time: number) {
-  const sign = SIGNS[trigger.id];
-  if (!sign) return;
-  const compact = trigger.width < 200;
-  const y = trigger.kind === 'modal' && trigger.id === 'security-credentials' ? trigger.y - 75 : trigger.y;
-  // Typographic sky notes, not floating cards: no plaque, border, legs or edge.
-  label(ctx, sign[0], x + trigger.width / 2, y + 20, world.palette.glow, compact ? 7 : 9);
-  label(ctx, sign[1], x + trigger.width / 2, y + 43, '#FFFDF5', compact ? 6 : 7);
-  label(ctx, sign[2], x + trigger.width / 2, y + 61, world.id === 'underground' ? '#A7F3D0' : '#F4E7CC', compact ? 6 : 7);
-  if (trigger.kind === 'modal') {
-    const pulse = Math.sin(time * 4) > 0 ? 1 : 0;
-    label(ctx, 'TAP TO OPEN', x + trigger.width / 2, y + 82 + pulse, world.palette.glow, 6);
-  }
-}
 
 function drawCastle(ctx: Ctx, x: number, groundY: number) {
   const top = groundY - 112;
@@ -79,16 +51,8 @@ function flagpole(ctx: Ctx, level: WorldLevel, cameraX: number, progress: number
   drawCastle(ctx, x + 138, level.groundY);
 }
 
-/** Static in-world typography and props; cinematic effects live in world-effects.ts. */
-export function drawBiomeDetails(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, flagProgress = 0) {
-  for (const trigger of level.triggers) {
-    const x = trigger.x - cameraX;
-    if (x + trigger.width < -220 || x > width + 220 || trigger.kind === 'chess' || trigger.kind === 'finale') continue;
-    if (EFFECT_TRIGGERS.has(trigger.id)) continue;
-    const visualWidth = Math.min(trigger.width, width * 0.88);
-    const visualX = x + (trigger.width - visualWidth) / 2;
-    billboard(ctx, { ...trigger, width: visualWidth }, visualX, level, time);
-  }
+/** Only grounded, non-interactive set dressing. Text exhibits live above the action. */
+export function drawBiomeDetails(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, flagProgress = 0) {
   for (const item of level.landmarks) {
     const x = item.x - cameraX;
     if (x + item.width < 0 || x > width) continue;

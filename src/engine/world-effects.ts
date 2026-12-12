@@ -1,15 +1,8 @@
-import type { SkyCaption, TriggerZone, WorldLevel } from '../data/levels';
+import type { TriggerZone, WorldLevel } from '../data/levels';
 import type { Locale } from '../data/types';
 import { getTranslation } from '../data/i18n';
 
 type Ctx = CanvasRenderingContext2D;
-
-/** Static billboards replaced by diegetic, proximity-driven effects. */
-export const EFFECT_TRIGGERS = new Set([
-  'engine-ai', 'engine-fullstack', 'engine-shipping',
-  'security-offense', 'security-appsec', 'security-linux', 'security-purple',
-  'beyond-cinema', 'beyond-design', 'beyond-cars', 'beyond-chess-rating',
-]);
 
 const box = (ctx: Ctx, color: string, x: number, y: number, w: number, h: number) => {
   ctx.fillStyle = color;
@@ -43,17 +36,9 @@ const CONSOLE_TEXT: Record<string, readonly [string, string, string]> = {
   'security-purple': ['THINK OFFENSIVELY', 'BUILD DEFENSIVELY', 'BASH · AUTOMATION'],
 };
 
-// ---- World 1-1: sky captions + glowing language coins ----------------------
+// ---- World 1-1: glowing language coins -------------------------------------
 
 function originFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, t: ReturnType<typeof getTranslation>, locale: Locale, used: readonly string[]) {
-  for (const caption of (level.captions ?? []) as readonly SkyCaption[]) {
-    const x = caption.x - cameraX;
-    if (!onScreen(x, 260, width)) continue;
-    const lines = t.captions[caption.key];
-    const bob = Math.sin(time * 0.8 + caption.x) * 3;
-    label(ctx, lines[0] ?? '', x, caption.y + bob, '#FFF4C2', 8, locale, 0.92);
-    label(ctx, lines[1] ?? '', x, caption.y + 24 + bob, '#FFE9C4', 6, locale, 0.75);
-  }
   for (const block of level.blocks) {
     if (!block.contentKey?.startsWith('langs.') || used.includes(block.id)) continue;
     const x = block.x - cameraX;
@@ -162,6 +147,11 @@ function undergroundFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: numb
         const sx = baseX + 24 + i * 66;
         const sy = 520 - 268 + Math.sin(time * 1.8 + i * 0.9) * 9;
         const wake = near(playerX, linuxTrigger.x + linuxTrigger.width / 2, 520);
+        box(ctx, '#18231F', sx - 6, 512, 48, 8);
+        box(ctx, '#293C31', sx + 4, 440, 28, 72);
+        box(ctx, '#46634A', sx + 7, 443, 5, 66);
+        box(ctx, '#3B5140', sx - 2, 432, 40, 8);
+        box(ctx, '#71806A', sx, 432, 36, 2);
         box(ctx, 'rgba(10, 14, 18, 0.85)', sx - 3, sy - 3, 42, 50);
         box(ctx, color, sx, sy, 36, 38);
         box(ctx, '#0C1418', sx + 4, sy + 4, 28, 26);
@@ -197,15 +187,17 @@ function undergroundFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: numb
 
 // ---- World 1-4: portal floor pads, spotlight beams, metric badges ----------
 
-function showcaseFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number, t: ReturnType<typeof getTranslation>, locale: Locale) {
+function showcaseFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number) {
   for (const item of level.landmarks) {
     if (item.kind !== 'portal') continue;
     const x = item.x - cameraX;
     if (!onScreen(x, item.width, width, 260)) continue;
-    const portalId = item.id.replace('portal-', '') as keyof typeof t.metrics;
     const active = near(playerX, item.x + item.width / 2, 210);
     const accent = item.color ?? '#F4C95D';
-    // Floor pad + vertical spotlight beam switch on as Youssif steps onto the gate.
+    // Stepped stone podium, then the light pad and vertical volumetric beam.
+    box(ctx, '#211A3D', x - 18, 514, item.width + 36, 6);
+    box(ctx, '#4E3C68', x - 12, 508, item.width + 24, 6);
+    box(ctx, '#8E744A', x - 12, 508, item.width + 24, 2);
     box(ctx, 'rgba(16, 14, 40, 0.8)', x - 14, 520 - 6, item.width + 28, 6);
     box(ctx, accent, x - 14, 520 - 6, item.width + 28, 2);
     if (active > 0.03) {
@@ -217,20 +209,6 @@ function showcaseFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number,
       box(ctx, `rgba(125, 211, 252, ${0.14 * active})`, x + item.width * 0.2, topY, item.width * 0.6, beamH);
       box(ctx, `rgba(255, 244, 194, ${0.5 * active})`, x - 14, 520 - 6, item.width + 28, 6);
     }
-    // Floating metric badge.
-    const bob = Math.sin(time * 2.2 + item.x) * 4;
-    const text = t.metrics[portalId] ?? '';
-    ctx.font = locale === 'ar' ? '15px "Handjet", monospace' : '6px "Press Start 2P", monospace';
-    const textWidth = ctx.measureText(text).width;
-    const badgeW = Math.max(item.width, textWidth + 22);
-    const badgeX = x + item.width / 2 - badgeW / 2;
-    const badgeY = item.y - 52 + bob;
-    ctx.globalAlpha = 0.25 + 0.75 * active;
-    box(ctx, 'rgba(13, 16, 30, 0.92)', badgeX, badgeY, badgeW, 26);
-    box(ctx, accent, badgeX, badgeY, badgeW, 2);
-    box(ctx, accent, badgeX, badgeY + 24, badgeW, 2);
-    label(ctx, text, x + item.width / 2, badgeY + 14, '#FFF4D6', 6, locale, 1);
-    ctx.globalAlpha = 1;
   }
 }
 
@@ -256,6 +234,13 @@ function beyondFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, t
       ctx.lineTo(pxp, pyp + 8);
       ctx.fill();
       box(ctx, `rgba(255, 226, 150, ${0.7})`, pxp - 6, pyp - 10, 10, 20);
+      // Projector tripod: a fixed contact point, with three planted feet.
+      box(ctx, '#302A29', pxp - 1, pyp + 10, 3, 38);
+      box(ctx, '#302A29', pxp - 18, 516, 38, 4);
+      for (let leg = 0; leg < 4; leg++) {
+        box(ctx, '#4B3E34', pxp - 3 - leg * 4, pyp + 20 + leg * 8, 4, 9);
+        box(ctx, '#4B3E34', pxp + 2 + leg * 4, pyp + 20 + leg * 8, 4, 9);
+      }
       label(ctx, t.beyondArt.films, x + cinema.width / 2, cinema.y + 100, '#FFE9B0', 9, locale, active);
       label(ctx, t.beyondArt.tools, x + cinema.width / 2, cinema.y + 186, '#F7D7A0', 5, locale, active * 0.9);
     }
@@ -317,7 +302,7 @@ export function drawWorldEffects(ctx: Ctx, level: WorldLevel, cameraX: number, w
     case 'origin': originFx(ctx, level, cameraX, width, time, t, locale, used); break;
     case 'engine-room': engineFx(ctx, level, cameraX, width, time, playerX, t, locale); break;
     case 'underground': undergroundFx(ctx, level, cameraX, width, time, playerX, locale); break;
-    case 'showcase': showcaseFx(ctx, level, cameraX, width, time, playerX, t, locale); break;
+    case 'showcase': showcaseFx(ctx, level, cameraX, width, time, playerX); break;
     case 'beyond': beyondFx(ctx, level, cameraX, width, time, playerX, t, locale); break;
   }
 }

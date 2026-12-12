@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { levels } from '../data/levels';
+import { exhibitAt, type Exhibit } from '../data/exhibits';
 import { getTranslation } from '../data/i18n';
 import type { Locale } from '../data/types';
 import { audio } from './audio';
@@ -7,12 +8,13 @@ import { drawBiome } from './biomes';
 import { loadCarAssets } from './assetLoader';
 import { createPhysicsEngine, type PhysicsSnapshot } from './physics';
 import { drawBlock, drawCharacter, drawCoin } from './sprites';
-import { drawWorldEffects, pixelLabel } from './world-effects';
+import { drawWorldEffects } from './world-effects';
+import { drawFloaters, drawParticles, type Floater, type Spark } from './effects-render';
 
 export interface GameInteraction {
   id: string;
   contentKey: string;
-  kind: 'modal' | 'chess' | 'landmark';
+  kind: 'chess';
 }
 interface GameCanvasProps {
   locale?: Locale;
@@ -22,12 +24,12 @@ interface GameCanvasProps {
   onFinale?: () => void;
   onWorldChange?: (index: number) => void;
   onJourneyStart?: () => void;
+  onExhibit?: (exhibit: Exhibit | null) => void;
+  onCelebrate?: () => void;
 }
 export interface GameCanvasHandle { teleport: (worldIndex: number) => void; setPaused: (paused: boolean) => void }
 interface Camera { x: number; zoom: number; viewWidth: number }
 interface Press { id: number; x: number; y: number; at: number; interaction: GameInteraction }
-interface Spark { x: number; y: number; vx: number; vy: number; born: number; color: string; life: number }
-interface Floater { x: number; y: number; text: string; born: number; life: number; color: string; note: boolean }
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const WORLD_SCALE = 240 / 640;
 const overlaps = (x: number, y: number, item: { x: number; y: number; width: number; height: number }, pad = 0) =>
@@ -35,16 +37,12 @@ const overlaps = (x: number, y: number, item: { x: number; y: number; width: num
 
 function interactionAt(snapshot: PhysicsSnapshot, x: number, y: number): GameInteraction | null {
   const level = levels[snapshot.currentBiomeIndex];
-  const chess = level.triggers.find((item) => item.kind === 'chess' && overlaps(x, y, item, 10));
-  if (chess) return { id: chess.id, contentKey: chess.contentKey, kind: 'chess' };
-  const modal = level.triggers.find((item) => item.kind === 'modal' && overlaps(x, y, item, 7));
-  if (modal) return { id: modal.id, contentKey: modal.contentKey, kind: 'modal' };
-  const landmark = level.landmarks.find((item) => item.kind === 'car' && overlaps(x, y, item, 5));
-  if (landmark) return { id: landmark.id, contentKey: 'labelKey' in landmark ? landmark.labelKey : 'worlds.beyond.billboards.cars', kind: 'landmark' };
-  return null;
+  // The Golden Knight is the journey's one optional, quietly hidden interaction.
+  const chess = level.triggers.find((item) => item.kind === 'chess' && overlaps(x, y, item, 12));
+  return chess ? { id: chess.id, contentKey: chess.contentKey, kind: 'chess' } : null;
 }
 
-const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas({ locale = 'en', paused = false, ready = false, onInteraction, onFinale, onWorldChange, onJourneyStart }: GameCanvasProps, ref) {
+const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas({ locale = 'en', paused = false, ready = false, onInteraction, onFinale, onWorldChange, onJourneyStart, onExhibit, onCelebrate }: GameCanvasProps, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ReturnType<typeof createPhysicsEngine> | null>(null);
@@ -52,6 +50,8 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
   const finaleRef = useRef(onFinale);
   const worldChangeRef = useRef(onWorldChange);
   const journeyStartRef = useRef(onJourneyStart);
+  const exhibitCallbackRef = useRef(onExhibit);
+  const celebrateRef = useRef(onCelebrate);
   const journeyFlagRef = useRef(false);
   const localeRef = useRef(locale);
   localeRef.current = locale;
@@ -59,6 +59,8 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
   finaleRef.current = onFinale;
   worldChangeRef.current = onWorldChange;
   journeyStartRef.current = onJourneyStart;
+  exhibitCallbackRef.current = onExhibit;
+  celebrateRef.current = onCelebrate;
   useImperativeHandle(ref, () => ({
     teleport: (worldIndex) => { journeyFlagRef.current = false; engineRef.current?.teleport(worldIndex); },
     setPaused: (nextPaused) => engineRef.current?.setPaused(nextPaused),
@@ -80,8 +82,10 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     let particles: Spark[] = [];
     let floaters: Floater[] = [];
     let previousWorld = 0;
-    let lastNote = 0;
+    let lastExhibit = '';
+    let wasCelebrating = false;
     let lastParticleId = 0;
+    let lastNote = 0;
     let squash = 1;
     let stepTimer = 0;
     const blockBounce = new Map<string, number>();
@@ -162,6 +166,11 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       const level = levels[state.currentBiomeIndex];
       const t = getTranslation(localeRef.current);
       if (!journeyFlagRef.current && state.player.x > level.spawn.x + 4) { journeyFlagRef.current = true; journeyStartRef.current?.(); }
+      const exhibit = exhibitAt(state.worldId, state.player.x + state.player.width / 2);
+      const exhibitId = exhibit?.id ?? '';
+      if (exhibitId !== lastExhibit) { lastExhibit = exhibitId; exhibitCallbackRef.current?.(exhibit); }
+      if (state.flagpole.active && !wasCelebrating) celebrateRef.current?.();
+      wasCelebrating = state.flagpole.active;
       // Critically damped follow with a soft directional look-ahead: no lag spikes, no jitter.
       lookAhead += (state.direction * 46 - lookAhead) * (1 - Math.exp(-dt * 3.2));
       const target = clamp(state.player.x + 16 + lookAhead - camera.viewWidth * 0.36, 0, Math.max(0, level.width - camera.viewWidth));
@@ -176,7 +185,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       ctx.imageSmoothingEnabled = false;
       ctx.save();
       ctx.scale(WORLD_SCALE, WORLD_SCALE);
-      drawBiome(ctx, level, cameraX, camera.viewWidth, 640, elapsed, state.flagpole.progress);
+      drawBiome(ctx, level, cameraX, camera.viewWidth, 640, elapsed, state.flagpole.progress, state.player.x);
       drawWorldEffects(ctx, level, cameraX, camera.viewWidth, elapsed, state.player.x, state.usedBlockIds, localeRef.current);
       for (const block of level.blocks) {
         const x = block.x - cameraX;
@@ -249,25 +258,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         floaters.push({ x: state.player.x + 14, y: state.player.y - 6, text: 'note', born: elapsed, life: 2.6, color: '#F7D7A0', note: true });
       }
       floaters = floaters.filter((item) => elapsed - item.born < item.life);
-      for (const item of floaters) {
-        const age = elapsed - item.born;
-        if (item.note) {
-          const x = item.x - cameraX + Math.sin(age * 3 + item.born) * 7;
-          const y = item.y - age * 24;
-          const grow = Math.min(age / 0.25, 1);
-          ctx.globalAlpha = Math.min(age / 0.2, 1) * clamp((item.life - age) / 0.8, 0, 1);
-          ctx.fillStyle = item.color;
-          // Pixel eighth-note, kept as geometry rather than a Unicode glyph.
-          ctx.fillRect(Math.round(x + 3 * grow), Math.round(y - 13 * grow), Math.max(2, Math.round(3 * grow)), Math.round(14 * grow));
-          ctx.fillRect(Math.round(x + 6 * grow), Math.round(y - 13 * grow), Math.round(7 * grow), Math.max(2, Math.round(3 * grow)));
-          ctx.fillRect(Math.round(x), Math.round(y - 2 * grow), Math.round(8 * grow), Math.round(4 * grow));
-          ctx.globalAlpha = 1;
-        } else {
-          const rise = 52 * (1 - Math.pow(1 - Math.min(age / 0.45, 1), 3));
-          const alpha = clamp((item.life - age) / 0.55, 0, 1);
-          pixelLabel(ctx, item.text, item.x - cameraX, item.y - rise, item.color, 8, localeRef.current, alpha);
-        }
-      }
+      drawFloaters(ctx, floaters, cameraX, elapsed, localeRef.current);
       ctx.restore();
       // Barely-there hold ripple: instant response on press, soft breathing pulse.
       if (state.direction !== 0 && !state.paused) {
@@ -285,14 +276,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       }
       previousDirection = state.direction;
       particles = particles.filter((p) => elapsed - p.born < p.life);
-      for (const p of particles) {
-        const age = elapsed - p.born;
-        ctx.globalAlpha = 1 - age / p.life;
-        const size = p.life > 1 ? 4 : 3;
-        ctx.fillStyle = p.color;
-        ctx.fillRect(Math.round((p.x + p.vx * age - cameraX) * WORLD_SCALE), Math.round((p.y + p.vy * age + 90 * age * age) * WORLD_SCALE), size, size);
-      }
-      ctx.globalAlpha = 1;
+      drawParticles(ctx, particles, cameraX, elapsed);
       const playerCenter = (state.player.x + state.player.width / 2 - cameraX) * WORLD_SCALE;
       const playerBottom = (state.player.y + state.player.height) * WORLD_SCALE;
       // Shadow hugs the actual support surface (blocks included), not always the ground.
