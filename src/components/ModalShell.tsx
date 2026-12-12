@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import Icon from './Icon';
 
 interface Props {
   onClose: () => void;
@@ -23,7 +24,7 @@ export default function ModalShell({ onClose, panelClassName = '', closeLabel = 
   };
   return <section className={`overlay-backdrop${leaving ? ' overlay-leaving' : ''}`} onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
     <article className={`glass-panel modal-card ${panelClassName}${leaving ? ' panel-leaving' : ''}`} role="dialog" aria-modal="true" dir={dir}>
-      <button className="modal-close" onClick={close} aria-label={closeLabel}>×</button>
+      <button className="modal-close" onClick={close} aria-label={closeLabel}><Icon name="close" /></button>
       {children}
     </article>
   </section>;

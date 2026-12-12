@@ -4,7 +4,7 @@ import { getTranslation } from '../data/i18n';
 import type { Locale } from '../data/types';
 import { audio } from './audio';
 import { drawBiome } from './biomes';
-import { loadCarAssets, loadGameAssets } from './assetLoader';
+import { loadCarAssets } from './assetLoader';
 import { createPhysicsEngine, type PhysicsSnapshot } from './physics';
 import { drawBlock, drawCharacter, drawCoin } from './sprites';
 import { drawWorldEffects, pixelLabel } from './world-effects';
@@ -17,6 +17,7 @@ export interface GameInteraction {
 interface GameCanvasProps {
   locale?: Locale;
   paused?: boolean;
+  ready?: boolean;
   onInteraction?: (interaction: GameInteraction) => void;
   onFinale?: () => void;
   onWorldChange?: (index: number) => void;
@@ -43,7 +44,7 @@ function interactionAt(snapshot: PhysicsSnapshot, x: number, y: number): GameInt
   return null;
 }
 
-const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas({ locale = 'en', paused = false, onInteraction, onFinale, onWorldChange, onJourneyStart }: GameCanvasProps, ref) {
+const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas({ locale = 'en', paused = false, ready = false, onInteraction, onFinale, onWorldChange, onJourneyStart }: GameCanvasProps, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<ReturnType<typeof createPhysicsEngine> | null>(null);
@@ -64,6 +65,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
   }), []);
 
   useEffect(() => {
+    if (!ready) return;
     const canvas = canvasRef.current;
     const frame = frameRef.current;
     if (!canvas || !frame) return;
@@ -87,10 +89,9 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     let previousDirection: -1 | 0 | 1 = 0;
     let directionSince = 0;
     const camera: Camera = { x: 0, zoom: 1, viewWidth: 1 };
-    void loadGameAssets();
     const engine = createPhysicsEngine({
       onSfx: (name) => audio.playSfx(name),
-      onWorldChange: (index) => { cameraX = levels[index]?.spawn.x ?? 0; audio.setWorldTrack(index); if (index === 4) void loadCarAssets(); worldChangeRef.current?.(index); },
+      onWorldChange: (index) => { cameraX = levels[index]?.entryPipe ? 0 : levels[index]?.spawn.x ?? 0; audio.setWorldTrack(index); if (index === 4) void loadCarAssets(); worldChangeRef.current?.(index); },
       onFinale: () => finaleRef.current?.(),
     });
     engineRef.current = engine;
@@ -147,7 +148,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     frame.addEventListener('lostpointercapture', cancel);
 
     const draw = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 0.1);
+      const dt = Math.min((now - last) / 1000, 0.25);
       last = now;
       elapsed += dt;
       engine.update(dt);
@@ -167,7 +168,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       drawWorldEffects(ctx, level, cameraX, camera.viewWidth, elapsed, state.player.x, state.usedBlockIds, localeRef.current);
       for (const block of level.blocks) {
         const x = block.x - cameraX;
-        if (x + block.width < -50 || x > camera.viewWidth + 50) continue;
+        if (x + block.width < -220 || x > camera.viewWidth + 220) continue;
         const used = state.usedBlockIds.includes(block.id);
         if (block.kind === 'coin') { if (!used) drawCoin(ctx, x, block.y, block.width, elapsed, level.id === 'underground'); }
         else {
@@ -199,18 +200,21 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
           }
         } else if (particle.kind === 'coin') {
           for (let i = 0; i < 7; i++) particles.push({ x: particle.x, y: particle.y, vx: (i - 3) * 19, vy: -80 - (i % 3) * 20, born: elapsed, color: '#FFD75A', life: 0.65 });
+          const key = particle.contentKey;
+          const text = key?.startsWith('stats.')
+            ? t.stats[key.slice(6) as keyof typeof t.stats]
+            : key?.startsWith('langs.')
+              ? t.langs[key.slice(6) as keyof typeof t.langs]
+              : (key && t.popups[key as keyof typeof t.popups]) || t.popups.coin;
+          floaters.push({ x: particle.x, y: particle.y - 14, text, born: elapsed, life: 2.1, color: '#FFF4C2', note: false });
         } else if (particle.kind === 'block-bounce') {
           if (particle.blockId) blockBounce.set(particle.blockId, elapsed);
-          if (particle.contentKey?.startsWith('stats.')) {
-            const key = particle.contentKey.slice(6) as keyof typeof t.stats;
-            floaters.push({ x: particle.x + 24, y: particle.y - 14, text: t.stats[key], born: elapsed, life: 2.3, color: '#FFF4C2', note: false });
-          }
         }
       }
       // Violin performance: pixel notes drift upward from the instrument.
       if (state.isPlayingViolin && elapsed - lastNote > 0.5) {
         lastNote = elapsed;
-        floaters.push({ x: state.player.x + 14, y: state.player.y - 6, text: Math.floor(elapsed * 2) % 2 ? '♫' : '♪', born: elapsed, life: 2.6, color: '#F7D7A0', note: true });
+        floaters.push({ x: state.player.x + 14, y: state.player.y - 6, text: 'note', born: elapsed, life: 2.6, color: '#F7D7A0', note: true });
       }
       floaters = floaters.filter((item) => elapsed - item.born < item.life);
       for (const item of floaters) {
@@ -220,10 +224,11 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
           const y = item.y - age * 24;
           const grow = Math.min(age / 0.25, 1);
           ctx.globalAlpha = Math.min(age / 0.2, 1) * clamp((item.life - age) / 0.8, 0, 1);
-          ctx.font = `${14 + 8 * grow}px "Instrument Serif", "Amiri", serif`;
-          ctx.textAlign = 'center';
           ctx.fillStyle = item.color;
-          ctx.fillText(item.text, Math.round(x), Math.round(y));
+          // Pixel eighth-note, kept as geometry rather than a Unicode glyph.
+          ctx.fillRect(Math.round(x + 3 * grow), Math.round(y - 13 * grow), Math.max(2, Math.round(3 * grow)), Math.round(14 * grow));
+          ctx.fillRect(Math.round(x + 6 * grow), Math.round(y - 13 * grow), Math.round(7 * grow), Math.max(2, Math.round(3 * grow)));
+          ctx.fillRect(Math.round(x), Math.round(y - 2 * grow), Math.round(8 * grow), Math.round(4 * grow));
           ctx.globalAlpha = 1;
         } else {
           const rise = 52 * (1 - Math.pow(1 - Math.min(age / 0.45, 1), 3));
@@ -261,12 +266,26 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       // Shadow hugs the actual support surface (blocks included), not always the ground.
       ctx.fillStyle = '#10121855';
       ctx.fillRect(Math.round(playerCenter - 14), Math.round(playerBottom - 2), 28, 3);
+      const warp = state.pipeWarp;
+      const clipped = Boolean(warp?.clip);
+      if (clipped && warp) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, camera.viewWidth * WORLD_SCALE, warp.pipeTopY * WORLD_SCALE);
+        ctx.clip();
+      }
       drawCharacter(ctx, state.animation, playerCenter, playerBottom, state.player.facing, elapsed, state.player.grounded);
-      if (state.pipeWarp) {
+      if (clipped) ctx.restore();
+      if (warp?.phase === 'wipe') {
+        const t = Math.min(1, Math.max(0, (warp.progress * 1.4 - 0.70) / 0.28));
+        const radius = Math.max(1, Math.hypot(width / zoom, 240) * Math.abs(t * 2 - 1));
+        const cx = playerCenter;
+        const cy = 240 * 0.62;
         ctx.fillStyle = '#071018';
-        ctx.globalAlpha = Math.max(0, 1 - Math.abs(state.pipeWarp.progress - 0.5) * 5);
-        ctx.fillRect(0, 0, camera.viewWidth * WORLD_SCALE, 240);
-        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.rect(0, 0, camera.viewWidth * WORLD_SCALE, 240);
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill('evenodd');
       }
       if (previousWorld !== state.currentBiomeIndex) { previousWorld = state.currentBiomeIndex; particles = []; floaters = []; }
       raf = requestAnimationFrame(draw);
@@ -283,7 +302,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       frame.removeEventListener('pointercancel', cancel);
       frame.removeEventListener('lostpointercapture', cancel);
     };
-  }, []);
+  }, [ready]);
 
   useEffect(() => { audio.setWorldTrack(0); }, []);
   useEffect(() => { engineRef.current?.setPaused(paused); }, [paused]);

@@ -84,9 +84,23 @@ function drawSky(ctx: Ctx, level: WorldLevel, width: number, height: number, cam
 
 function drawSun(ctx: Ctx, item: Landmark, cameraX: number) {
   const x = item.x - cameraX * 0.45;
-  fill(ctx, '#F3B75C', x - 8, item.y + item.height - 10, item.width + 16, 9);
-  fill(ctx, item.color ?? '#FFF1A8', x, item.y, item.width, item.height);
-  fill(ctx, '#FFF7D6', x + item.width * 0.2, item.y + 8, item.width * 0.42, 8);
+  const cx = x + item.width / 2;
+  const cy = item.y + item.height / 2;
+  const radius = Math.min(item.width, item.height) / 2;
+  // A round sun with a radial halo and one highlight: no square, bar, or plaque.
+  const halo = ctx.createRadialGradient(cx, cy, radius * .5, cx, cy, radius * 1.7);
+  halo.addColorStop(0, 'rgba(255, 244, 205, .35)');
+  halo.addColorStop(1, 'rgba(255, 244, 205, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(cx - radius * 1.7, cy - radius * 1.7, radius * 3.4, radius * 3.4);
+  ctx.fillStyle = item.color ?? '#FFF1A8';
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFF7D6';
+  ctx.beginPath();
+  ctx.arc(cx - radius * .22, cy - radius * .24, radius * .22, 0, Math.PI * 2);
+  ctx.fill();
 }
 function drawPyramid(ctx: Ctx, item: Landmark, x: number) {
   const y = item.y, w = item.width, h = item.height;
@@ -126,7 +140,7 @@ function drawTower(ctx: Ctx, item: Landmark, x: number) {
 }
 function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number) {
   const x = item.x - cameraX;
-  const near = x + item.width >= -160 && x <= ctx.canvas.width + 160;
+  const near = x + item.width >= -220 && x <= ctx.canvas.width + 220;
   if (!near) return;
   switch (item.kind) {
     case 'sun': case 'moon': drawSun(ctx, item, cameraX); break;
@@ -284,6 +298,7 @@ export function drawBiome(ctx: Ctx, level: WorldLevel, cameraX: number, width: n
   for (const landmark of level.landmarks) drawLandmark(ctx, landmark, cameraX, time);
   drawBiomeDetails(ctx, level, cameraX, width, time, flagProgress);
   for (const pipe of level.pipes) drawPipe(ctx, pipe.x - cameraX, pipe.y, pipe.width, pipe.height, level.id === 'underground');
+  if (level.entryPipe) drawPipe(ctx, level.entryPipe.x - cameraX, level.entryPipe.y, level.entryPipe.width, level.entryPipe.height, level.id === 'underground');
   // A grounded shadow gives the character a readable position in each palette.
   fill(ctx, '#101217', 0, groundScreenY - 1, width, 2);
 }

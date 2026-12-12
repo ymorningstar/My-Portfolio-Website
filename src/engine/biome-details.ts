@@ -34,21 +34,13 @@ function billboard(ctx: Ctx, trigger: TriggerZone, x: number, world: WorldLevel,
   if (!sign) return;
   const compact = trigger.width < 200;
   const y = trigger.kind === 'modal' && trigger.id === 'security-credentials' ? trigger.y - 75 : trigger.y;
-  const h = compact ? 82 : Math.min(trigger.height, 112);
-  const dark = world.id === 'origin' ? '#4C3529' : world.id === 'showcase' ? '#17132C' : '#101B22';
-  const edge = world.id === 'origin' ? '#C28C4D' : world.palette.accent;
-  box(ctx, '#16151A', x + 9, y + h, 8, Math.max(0, trigger.y + trigger.height - y - h));
-  box(ctx, '#16151A', x + trigger.width - 17, y + h, 8, Math.max(0, trigger.y + trigger.height - y - h));
-  box(ctx, '#141219', x - 5, y - 5, trigger.width + 10, h + 10);
-  box(ctx, edge, x - 2, y - 2, trigger.width + 4, h + 4);
-  box(ctx, dark, x + 3, y + 3, trigger.width - 6, h - 6);
-  if (world.id === 'underground') box(ctx, '#10B981', x + 8, y + 9, 4, 4);
-  label(ctx, sign[0], x + trigger.width / 2, y + 22, world.palette.glow, compact ? 7 : 9);
-  label(ctx, sign[1], x + trigger.width / 2, y + 46, '#E6DFCE', compact ? 6 : 7);
-  label(ctx, sign[2], x + trigger.width / 2, y + 65, world.id === 'underground' ? '#A7F3D0' : '#D7C7A4', compact ? 6 : 7);
+  // Typographic sky notes, not floating cards: no plaque, border, legs or edge.
+  label(ctx, sign[0], x + trigger.width / 2, y + 20, world.palette.glow, compact ? 7 : 9);
+  label(ctx, sign[1], x + trigger.width / 2, y + 43, '#FFFDF5', compact ? 6 : 7);
+  label(ctx, sign[2], x + trigger.width / 2, y + 61, world.id === 'underground' ? '#A7F3D0' : '#F4E7CC', compact ? 6 : 7);
   if (trigger.kind === 'modal') {
     const pulse = Math.sin(time * 4) > 0 ? 1 : 0;
-    label(ctx, 'TAP TO OPEN', x + trigger.width / 2, y + h - 11 + pulse, world.palette.glow, 6);
+    label(ctx, 'TAP TO OPEN', x + trigger.width / 2, y + 82 + pulse, world.palette.glow, 6);
   }
 }
 
@@ -91,7 +83,7 @@ function flagpole(ctx: Ctx, level: WorldLevel, cameraX: number, progress: number
 export function drawBiomeDetails(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, flagProgress = 0) {
   for (const trigger of level.triggers) {
     const x = trigger.x - cameraX;
-    if (x + trigger.width < -50 || x > width + 50 || trigger.kind === 'chess' || trigger.kind === 'finale') continue;
+    if (x + trigger.width < -220 || x > width + 220 || trigger.kind === 'chess' || trigger.kind === 'finale') continue;
     if (EFFECT_TRIGGERS.has(trigger.id)) continue;
     const visualWidth = Math.min(trigger.width, width * 0.88);
     const visualX = x + (trigger.width - visualWidth) / 2;

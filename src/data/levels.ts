@@ -52,6 +52,7 @@ export interface WorldLevel {
   introKey: string;
   width: number;
   spawn: Point;
+  entryPipe?: Omit<Pipe, 'destination'>;
   groundY: number;
   palette: Palette;
   landmarks: readonly Landmark[];
@@ -70,7 +71,7 @@ export const CHESS_EASTER_EGG = {
 export const levels = [
   {
     id: 'origin', chapter: '1-1', nameKey: 'worlds.origin.name', subtitleKey: 'worlds.origin.subtitle', introKey: 'worlds.origin.intro',
-    width: 5600, spawn: { x: 96, y: 0 }, groundY: 520,
+    width: 5600, spawn: { x: 96, y: 0 }, entryPipe: undefined, groundY: 520,
     palette: { sky: '#5C94FC', horizon: '#FFE4B5', far: '#87AFC5', ground: '#71452E', groundTop: '#65B94E', accent: '#E8A94F', glow: '#FFF4C2' },
     landmarks: [
       { id: 'origin-clouds', kind: 'cloud', x: 220, y: 110, width: 460, height: 90, color: '#FFF8E7' },
@@ -83,12 +84,12 @@ export const levels = [
     ],
     pipes: [{ id: 'origin-pipe', x: 2840, y: 416, width: 104, height: 104, destination: 'engine-room' }],
     blocks: [
-      { id: 'origin-question', kind: 'question', x: 540, y: 328, width: 48, height: 48, contentKey: 'stats.cairo' },
-      { id: 'origin-brick-a', kind: 'brick', x: 588, y: 328, width: 48, height: 48 },
-      { id: 'origin-stat-merchants', kind: 'question', x: 636, y: 328, width: 48, height: 48, contentKey: 'stats.merchants' },
-      { id: 'origin-brick-b', kind: 'brick', x: 684, y: 328, width: 48, height: 48 },
-      { id: 'origin-stat-downloads', kind: 'question', x: 732, y: 328, width: 48, height: 48, contentKey: 'stats.downloads' },
-      { id: 'origin-stat-chess', kind: 'question', x: 636, y: 272, width: 48, height: 48, contentKey: 'stats.chessElo' },
+      { id: 'origin-question', kind: 'question', x: 540, y: 336, width: 48, height: 48, contentKey: 'stats.cairo' },
+      { id: 'origin-brick-a', kind: 'brick', x: 588, y: 336, width: 48, height: 48 },
+      { id: 'origin-stat-merchants', kind: 'question', x: 760, y: 336, width: 48, height: 48, contentKey: 'stats.merchants' },
+      { id: 'origin-brick-b', kind: 'brick', x: 808, y: 336, width: 48, height: 48 },
+      { id: 'origin-stat-downloads', kind: 'question', x: 980, y: 336, width: 48, height: 48, contentKey: 'stats.downloads' },
+      { id: 'origin-stat-chess', kind: 'question', x: 1200, y: 336, width: 48, height: 48, contentKey: 'stats.chessElo' },
       { id: 'origin-coin', kind: 'coin', x: 1980, y: 350, width: 40, height: 40 },
       { id: 'origin-lang-ar', kind: 'coin', x: 2060, y: 448, width: 40, height: 40, contentKey: 'langs.ar' },
       { id: 'origin-lang-en', kind: 'coin', x: 2150, y: 448, width: 40, height: 40, contentKey: 'langs.en' },
@@ -111,7 +112,7 @@ export const levels = [
   },
   {
     id: 'engine-room', chapter: '1-2', nameKey: 'worlds.engineRoom.name', subtitleKey: 'worlds.engineRoom.subtitle', introKey: 'worlds.engineRoom.intro',
-    width: 6200, spawn: { x: 72, y: 0 }, groundY: 520,
+    width: 6200, spawn: { x: 140, y: 0 }, entryPipe: { id: 'engine-entry', x: 0, y: 416, width: 104, height: 104 }, groundY: 520,
     palette: { sky: '#0B1E2D', horizon: '#123E4A', far: '#184C5C', ground: '#091923', groundTop: '#28656B', accent: '#F59E0B', glow: '#FDE68A' },
     landmarks: [
       { id: 'engine-moon', kind: 'moon', x: 480, y: 86, width: 90, height: 90, color: '#F5C67A' },
@@ -123,9 +124,9 @@ export const levels = [
     ],
     pipes: [{ id: 'engine-pipe', x: 3400, y: 416, width: 108, height: 104, destination: 'underground' }],
     blocks: [
-      { id: 'engine-question', kind: 'question', x: 540, y: 320, width: 48, height: 48, contentKey: 'worlds.engineRoom.billboards.aiData' },
-      { id: 'engine-brick-a', kind: 'brick', x: 588, y: 320, width: 48, height: 48 },
-      { id: 'engine-question-b', kind: 'question', x: 636, y: 272, width: 48, height: 48, contentKey: 'worlds.engineRoom.billboards.reasoning' },
+      { id: 'engine-question', kind: 'question', x: 540, y: 336, width: 48, height: 48, contentKey: 'worlds.engineRoom.billboards.aiData' },
+      { id: 'engine-brick-a', kind: 'brick', x: 588, y: 336, width: 48, height: 48 },
+      { id: 'engine-question-b', kind: 'question', x: 780, y: 336, width: 48, height: 48, contentKey: 'worlds.engineRoom.billboards.reasoning' },
       { id: 'engine-coin', kind: 'coin', x: 2000, y: 284, width: 40, height: 40 },
     ],
     triggers: [
@@ -139,7 +140,7 @@ export const levels = [
   },
   {
     id: 'underground', chapter: '1-3', nameKey: 'worlds.underground.name', subtitleKey: 'worlds.underground.subtitle', introKey: 'worlds.underground.intro',
-    width: 5900, spawn: { x: 80, y: 0 }, groundY: 520,
+    width: 5900, spawn: { x: 140, y: 0 }, entryPipe: { id: 'security-entry', x: 0, y: 416, width: 104, height: 104 }, groundY: 520,
     palette: { sky: '#0D0F12', horizon: '#151B20', far: '#1C2B2A', ground: '#101418', groundTop: '#315646', accent: '#10B981', glow: '#A7F3D0' },
     landmarks: [
       { id: 'matrix-cables', kind: 'cables', x: 240, y: 0, width: 1180, height: 410, color: '#10B981' },
@@ -151,9 +152,9 @@ export const levels = [
     ],
     pipes: [{ id: 'security-pipe', x: 3210, y: 416, width: 108, height: 104, destination: 'showcase' }],
     blocks: [
-      { id: 'security-question', kind: 'question', x: 550, y: 324, width: 48, height: 48, contentKey: 'worlds.underground.billboards.security' },
-      { id: 'security-brick-a', kind: 'brick', x: 598, y: 324, width: 48, height: 48 },
-      { id: 'security-brick-b', kind: 'brick', x: 646, y: 324, width: 48, height: 48 },
+      { id: 'security-question', kind: 'question', x: 550, y: 336, width: 48, height: 48, contentKey: 'worlds.underground.billboards.security' },
+      { id: 'security-brick-a', kind: 'brick', x: 598, y: 336, width: 48, height: 48 },
+      { id: 'security-brick-b', kind: 'brick', x: 646, y: 336, width: 48, height: 48 },
       { id: 'security-coin', kind: 'coin', x: 1810, y: 270, width: 40, height: 40 },
     ],
     triggers: [
@@ -167,7 +168,7 @@ export const levels = [
   },
   {
     id: 'showcase', chapter: '1-4', nameKey: 'worlds.showcase.name', subtitleKey: 'worlds.showcase.subtitle', introKey: 'worlds.showcase.intro',
-    width: 6500, spawn: { x: 80, y: 0 }, groundY: 520,
+    width: 6500, spawn: { x: 140, y: 0 }, entryPipe: { id: 'showcase-entry', x: 0, y: 416, width: 104, height: 104 }, groundY: 520,
     palette: { sky: '#1A1438', horizon: '#2A1D4D', far: '#37295F', ground: '#17132C', groundTop: '#C9A64B', accent: '#F4C95D', glow: '#7DD3FC' },
     landmarks: [
       { id: 'showcase-stars', kind: 'star', x: 410, y: 100, width: 34, height: 34, color: '#F4C95D' },
@@ -181,9 +182,9 @@ export const levels = [
     ],
     pipes: [{ id: 'showcase-pipe', x: 3680, y: 416, width: 108, height: 104, destination: 'beyond' }],
     blocks: [
-      { id: 'voidex-question', kind: 'question', x: 610, y: 330, width: 48, height: 48, contentKey: 'worlds.showcase.billboards.voidex' },
-      { id: 'voidex-brick', kind: 'brick', x: 658, y: 330, width: 48, height: 48 },
-      { id: 'codepulse-question', kind: 'question', x: 1750, y: 300, width: 48, height: 48, contentKey: 'worlds.showcase.billboards.codepulse' },
+      { id: 'voidex-question', kind: 'question', x: 610, y: 336, width: 48, height: 48, contentKey: 'worlds.showcase.billboards.voidex' },
+      { id: 'voidex-brick', kind: 'brick', x: 658, y: 336, width: 48, height: 48 },
+      { id: 'codepulse-question', kind: 'question', x: 1750, y: 336, width: 48, height: 48, contentKey: 'worlds.showcase.billboards.codepulse' },
       { id: 'showcase-coin', kind: 'coin', x: 2450, y: 258, width: 40, height: 40 },
     ],
     triggers: [
@@ -196,7 +197,7 @@ export const levels = [
   },
   {
     id: 'beyond', chapter: '1-5', nameKey: 'worlds.beyond.name', subtitleKey: 'worlds.beyond.subtitle', introKey: 'worlds.beyond.intro',
-    width: 7200, spawn: { x: 80, y: 0 }, groundY: 520,
+    width: 7200, spawn: { x: 140, y: 0 }, entryPipe: { id: 'beyond-entry', x: 0, y: 416, width: 104, height: 104 }, groundY: 520,
     palette: { sky: '#162238', horizon: '#2C3A5E', far: '#E6A86E', ground: '#303A32', groundTop: '#78845D', accent: '#C89554', glow: '#F7D7A0' },
     landmarks: [
       { id: 'beyond-moon', kind: 'moon', x: 510, y: 82, width: 80, height: 80, color: '#FFE3A1' },
@@ -214,8 +215,8 @@ export const levels = [
     ],
     pipes: [],
     blocks: [
-      { id: 'beyond-question', kind: 'question', x: 620, y: 324, width: 48, height: 48, contentKey: 'worlds.beyond.billboards.violin' },
-      { id: 'beyond-brick', kind: 'brick', x: 668, y: 324, width: 48, height: 48 },
+      { id: 'beyond-question', kind: 'question', x: 620, y: 336, width: 48, height: 48, contentKey: 'worlds.beyond.billboards.violin' },
+      { id: 'beyond-brick', kind: 'brick', x: 668, y: 336, width: 48, height: 48 },
       { id: 'beyond-coin', kind: 'coin', x: 2120, y: 264, width: 40, height: 40 },
     ],
     triggers: [

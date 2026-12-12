@@ -136,17 +136,18 @@ function sliceFrames(image: HTMLImageElement, count: number, horizontal: boolean
   });
 }
 
-export function loadGameAssets(): Promise<GameAssets> {
+export function loadCoreAssets(): Promise<GameAssets> {
   if (loaded) return loaded;
   loaded = Promise.all([
     loadImage('/sprites/mario-tiles.png'),
     loadImage('/sprites/youssif-sheet.png'),
   ]).then(([tiles, character]) => {
-    currentAssets = {
-      tiles,
-      characterFrames: character ? sliceFrames(character, 6, true) : [],
-      carFrames: [],
-    };
+    if (!tiles || !character) throw new Error('The core pixel assets could not be loaded.');
+    const characterFrames = sliceFrames(character, 6, true);
+    if (characterFrames.length !== 6 || characterFrames.some((frame) => !frame.width || !frame.height)) {
+      throw new Error('The character sprite sheet could not be prepared.');
+    }
+    currentAssets = { tiles, characterFrames, carFrames: [] };
     return currentAssets;
   });
   return loaded;
