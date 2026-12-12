@@ -21,11 +21,14 @@
 .opening-alias { margin-top: 8px; color: #fffdf5; font: italic clamp(17px, 2.4vw, 22px) var(--font-serif); text-shadow: -1px -1px 0 rgba(10,16,32,.92), 1px -1px 0 rgba(10,16,32,.92), -1px 1px 0 rgba(10,16,32,.92), 1px 1px 0 rgba(10,16,32,.92), 0 2px 0 rgba(10,16,32,.92), 0 4px 16px rgba(10,16,32,.55); }
 .opening-role { margin-top: 12px; color: #fffdf5; font: 600 clamp(12px, 2.6vw, 16px) var(--font-sans); text-shadow: -1px -1px 0 rgba(10,16,32,.92), 1px -1px 0 rgba(10,16,32,.92), -1px 1px 0 rgba(10,16,32,.92), 1px 1px 0 rgba(10,16,32,.92), 0 2px 0 rgba(10,16,32,.92), 0 4px 16px rgba(10,16,32,.55); }
 .opening-quote { max-width: 560px; margin: 14px auto 0; color: #fffdf5; font: italic clamp(16px, 2.5vw, 22px)/1.4 var(--font-serif); text-shadow: -1px -1px 0 rgba(10,16,32,.92), 1px -1px 0 rgba(10,16,32,.92), -1px 1px 0 rgba(10,16,32,.92), 1px 1px 0 rgba(10,16,32,.92), 0 2px 0 rgba(10,16,32,.92), 0 4px 16px rgba(10,16,32,.55); }
-.boring-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; padding: 9px 16px; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: rgba(15,23,42,.68); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(10,16,32,.20), inset 0 1px 0 rgba(255,255,255,.12); color: #fffdf5; font: 700 12px var(--font-sans); text-decoration: none; pointer-events: auto; cursor: pointer; transition: background .2s ease, transform .2s ease, box-shadow .2s ease; }
-.boring-pill svg { flex: 0 0 16px; }
-.boring-pill:hover { background: rgba(15,23,42,.84); transform: translateY(-1px); box-shadow: 0 14px 34px rgba(10,16,32,.28), inset 0 1px 0 rgba(255,255,255,.14); }
-.boring-pill:active { transform: scale(.96); }
-.opening-controls { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 30px 16px max(7.5dvh, 26px); color: #fffdf5; font: clamp(8px, 2vw, 11px)/1.9 var(--font-pixel); text-align: center; text-shadow: 0 1px 0 rgba(9,13,24,.92), 0 3px 14px rgba(9,13,24,.55); }
+/* ---- Floating control system: one quiet glassy capsule for HUD, Boring, Contact ---- */
+.hud-pill, .boring-pill { --pill-accent: #F2CE8E; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 14px; border: 1px solid rgba(255,236,200,.16); border-radius: 12px; background: linear-gradient(180deg, rgba(24,35,54,.78), rgba(11,19,32,.84)); backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); box-shadow: inset 0 1px 0 rgba(255,248,230,.16), inset 0 -1px 0 rgba(4,8,16,.45), 0 10px 26px rgba(5,10,20,.34); color: #FFF7E6; font: 700 11.5px var(--font-sans); letter-spacing: .04em; text-decoration: none; pointer-events: auto; cursor: pointer; transition: transform .16s cubic-bezier(.22,1,.36,1), border-color .18s ease, box-shadow .2s ease, background .2s ease; }
+.hud-pill svg, .boring-pill svg { flex: 0 0 16px; color: var(--pill-accent); }
+.hud-pill:hover, .boring-pill:hover { transform: translateY(-1px); border-color: rgba(255,222,164,.42); background: linear-gradient(180deg, rgba(30,43,64,.84), rgba(14,24,40,.88)); box-shadow: inset 0 1px 0 rgba(255,248,230,.2), 0 14px 30px rgba(5,10,20,.42), 0 0 0 1px rgba(255,214,150,.06); }
+.hud-pill:active, .boring-pill:active { transform: translateY(0) scale(.97); }
+.hud-pill:focus-visible, .boring-pill:focus-visible { outline: 2px solid rgba(255,226,168,.85); outline-offset: 3px; }
+.boring-pill { height: 40px; margin-top: 22px; padding: 0 18px; font-size: 12px; }
+.opening-controls { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 30px 16px max(7.5dvh, 26px); color: #fffdf5; font: clamp(12px, 3vw, 15px)/1.75 var(--font-pixel); text-align: center; text-shadow: 0 2px 0 rgba(9,13,24,.92), 0 4px 18px rgba(9,13,24,.6); }
 .opening-controls::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0; background: linear-gradient(to top, rgba(9,13,24,.86) 0%, rgba(9,13,24,.45) 70%, transparent 100%); pointer-events: none; }
 .opening-controls { isolation: isolate; }
 [dir="rtl"] .opening-alias, [dir="rtl"] .opening-quote { font-style: normal; }
@@ -36,19 +39,15 @@
   .controls-mobile { display: inline; }
   .controls-desktop { display: none; }
 }
-[dir="rtl"] .opening-controls { font-family: var(--font-sans); font-size: 15px; font-weight: 600; }
+[dir="rtl"] .opening-controls { font-family: var(--font-sans); font-size: 17px; font-weight: 700; }
 [dir="rtl"] .opening-title { letter-spacing: 0; }
 
 /* ---- HUD: two frosted floating controls ---- */
 .game-hud { position: fixed; z-index: 6; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; pointer-events: none; }
 .game-hud > * { pointer-events: auto; }
 .hud-actions { display: flex; gap: 8px; }
-.hud-pill { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 36px; height: 36px; padding: 0 12px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(12,18,32,.52); backdrop-filter: blur(12px); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 8px 24px rgba(5,10,18,.16); color: #fffdf5; font: 700 11px var(--font-sans); cursor: pointer; transition: background .18s ease, transform .12s cubic-bezier(.34,1.56,.64,1), opacity .18s ease; }
 .hud-language { min-width: 78px; }
-.hud-audio { width: 36px; padding: 0; }
-.hud-pill:hover, .hud-pill:focus-visible { background: rgba(12,18,32,.72); }
-.hud-pill:focus-visible { outline: 2px solid rgba(255,253,245,.9); outline-offset: 2px; }
-.hud-pill:active { transform: scale(.96); }
+.hud-audio { width: 38px; padding: 0; }
 .modal-close { display: grid; place-items: center; }
 
 /* ---- Chapter toast: blur-in on biome entry, soft fade-out ---- */

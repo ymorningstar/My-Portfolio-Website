@@ -14,11 +14,16 @@ const hash = (n: number) => {
 
 /** Multi-stop atmospheric gradient per world; hues follow each fixed palette. */
 const SKY_STOPS: Record<string, readonly (readonly [number, string])[]> = {
-  origin: [[0, '#3E7BE0'], [0.34, '#5C94FC'], [0.62, '#9CC4F0'], [0.8, '#FFE4B5'], [1, '#F4C88B']],
-  'engine-room': [[0, '#050D18'], [0.45, '#0B1E2D'], [0.78, '#123E4A'], [1, '#184C5C']],
-  underground: [[0, '#07090C'], [0.5, '#0D0F12'], [1, '#151B20']],
-  showcase: [[0, '#120E2A'], [0.48, '#1A1438'], [0.8, '#2A1D4D'], [1, '#472E5C']],
-  beyond: [[0, '#1B2A47'], [0.4, '#3A4470'], [0.66, '#8A5F6E'], [0.86, '#E6A86E'], [1, '#F4C695']],
+  // 1-1: sunlit azure burning off into a warm desert horizon.
+  origin: [[0, '#2E6BD6'], [0.3, '#4E8BF0'], [0.55, '#7FB3F2'], [0.72, '#B8D5F1'], [0.86, '#F5DDB4'], [1, '#EFC188']],
+  // 1-2: deep luminous midnight indigo, crisp air above a teal horizon.
+  'engine-room': [[0, '#04081A'], [0.36, '#0A1530'], [0.68, '#112C48'], [1, '#1A4A54']],
+  // 1-3: rich dark-teal NES cavern.
+  underground: [[0, '#04090A'], [0.42, '#081416'], [0.76, '#0C1F1E'], [1, '#123029']],
+  // 1-4: royal twilight with a low golden bloom over the gallery.
+  showcase: [[0, '#0C0822'], [0.4, '#161038'], [0.72, '#271C50'], [0.9, '#3B2A60'], [1, '#513A6B']],
+  // 1-5: painterly golden hour, sun resting on the ridge.
+  beyond: [[0, '#192544'], [0.3, '#313D69'], [0.52, '#6C5070'], [0.72, '#AE716E'], [0.87, '#E29B6C'], [1, '#F8C998']],
 };
 
 export function drawSkyGradient(ctx: Ctx, level: WorldLevel, width: number, height: number) {
@@ -122,7 +127,7 @@ function star(ctx: Ctx, item: Landmark, x: number, time: number) {
 /** Background starlight only: sun, moon, stars — always behind clouds and skyline. */
 export function drawCelestial(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, height: number, time: number) {
   if (level.id === 'engine-room' || level.id === 'showcase' || level.id === 'beyond') {
-    const count = level.id === 'showcase' ? 14 : 22;
+    const count = level.id === 'showcase' ? 14 : level.id === 'engine-room' ? 32 : 22;
     for (let i = 0; i < count; i++) {
       const x = ((i * 137.3 - cameraX * 0.08 + time * 2) % (width + 40) + width + 40) % (width + 40) - 20;
       const y = 26 + hash(i * 3.1 + level.width) * height * 0.42;
@@ -150,18 +155,21 @@ export function drawCelestial(ctx: Ctx, level: WorldLevel, cameraX: number, widt
 /** Clouds drift in front of the sun: plane three of the back-to-front order. */
 export function drawCloudLayer(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number) {
   if (level.id === 'origin') {
-    const span = width + 220;
-    for (let i = 0; i < 7; i++) {
-      const x = ((i * 317 - cameraX * 0.18 + time * 3) % span + span) % span - 90;
-      const y = 58 + (i % 3) * 49 + (hash(i * 5.3) - 0.5) * 24;
-      const tiled = drawTile(ctx, 'cloud-left', x, y, time);
-      if (tiled) {
+    // Two depths of cumulus, every one of them in constant motion. Nothing is
+    // world-anchored, so no cloud can hang frozen beneath the title.
+    for (const [count, depth, speed, yBase, gap, small] of [[10, 0.12, 2.2, 42, 38, true], [7, 0.2, 3.4, 84, 52, false]] as const) {
+      const span = width + 240;
+      for (let i = 0; i < count; i++) {
+        const x = ((i * 291 - cameraX * depth + time * speed) % span + span) % span - 100;
+        const y = yBase + (i % 3) * gap + (hash(i * 5.3 + depth * 7) - 0.5) * 22;
+        if (!drawTile(ctx, 'cloud-left', x, y, time)) {
+          fill(ctx, '#FFF8E7', x, y + 8, 74, 15);
+          fill(ctx, '#FFF8E7', x + 18, y, 48, 22);
+          continue;
+        }
         drawTile(ctx, 'cloud-middle', x + 16, y, time); drawTile(ctx, 'cloud-right', x + 32, y, time);
+        if (small) continue;
         drawTile(ctx, 'cloud-bottom-left', x, y + 16, time); drawTile(ctx, 'cloud-bottom-middle', x + 16, y + 16, time); drawTile(ctx, 'cloud-bottom-right', x + 32, y + 16, time);
-      } else {
-        fill(ctx, '#FFF8E7', x, y + 8, 74, 15);
-        fill(ctx, '#FFF8E7', x + 18, y, 48, 22);
-        fill(ctx, '#FFFFFF', x + 22, y + 3, 35, 7);
       }
     }
   }
@@ -180,23 +188,5 @@ export function drawCloudLayer(ctx: Ctx, level: WorldLevel, cameraX: number, wid
     }
     ctx.fillStyle = 'rgba(255, 183, 140, 0.10)';
     ctx.fillRect(0, 380, width, 110);
-  }
-  // World-anchored landmark clouds sit at plane depth 1, clearly over the sun.
-  for (const item of level.landmarks) {
-    if (item.kind !== 'cloud') continue;
-    const x = item.x - cameraX;
-    if (x + item.width < -160 || x > width + 160) continue;
-    // Clusters breathe apart with a little vertical jitter, never a marching row.
-    for (let col = 0; col < Math.ceil(item.width / 96); col++) {
-      const cx = x + col * 96 + (hash(col + item.x) - 0.5) * 18;
-      const cy = item.y + (hash(col * 3.7 + item.x) - 0.5) * 30;
-      if (!drawTile(ctx, 'cloud-left', cx, cy, time)) {
-        fill(ctx, '#F4E9D8', cx, cy + 25, 46, 25);
-        fill(ctx, '#FFF8E7', cx + 5, cy + 6, 36, 32);
-      } else {
-        drawTile(ctx, 'cloud-middle', cx + 16, cy, time); drawTile(ctx, 'cloud-right', cx + 32, cy, time);
-        drawTile(ctx, 'cloud-bottom-left', cx, cy + 16, time); drawTile(ctx, 'cloud-bottom-middle', cx + 16, cy + 16, time); drawTile(ctx, 'cloud-bottom-right', cx + 32, cy + 16, time);
-      }
-    }
   }
 }

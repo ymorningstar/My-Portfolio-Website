@@ -74,22 +74,20 @@ export const levels = [
     width: 5600, spawn: { x: 96, y: 0 }, entryPipe: undefined, groundY: 520,
     palette: { sky: '#5C94FC', horizon: '#FFE4B5', far: '#87AFC5', ground: '#71452E', groundTop: '#65B94E', accent: '#E8A94F', glow: '#FFF4C2' },
     landmarks: [
-      { id: 'origin-clouds', kind: 'cloud', x: 220, y: 110, width: 460, height: 90, color: '#FFF8E7' },
       { id: 'origin-sun', kind: 'sun', x: 410, y: 92, width: 92, height: 92, color: '#FFF1A8' },
-      { id: 'giza-pyramid', kind: 'pyramid', x: 690, y: 284, width: 430, height: 236, color: '#D6A15F' },
+      // The Giza plateau rolls in immediately after the opening block bar.
+      { id: 'giza-pyramid', kind: 'pyramid', x: 356, y: 284, width: 430, height: 236, color: '#D6A15F' },
       { id: 'cairo-skyline', kind: 'city', x: 1320, y: 310, width: 750, height: 210, color: '#A77C68' },
       { id: 'desert-palms', kind: 'tree', x: 2130, y: 352, width: 280, height: 168, color: '#39704C' },
       { id: 'language-flags', kind: 'flags', x: 2230, y: 314, width: 200, height: 76 },
-      { id: 'origin-clouds-far', kind: 'cloud', x: 2510, y: 146, width: 420, height: 80, color: '#FFF8E7' },
     ],
     pipes: [{ id: 'origin-pipe', x: 2840, y: 416, width: 104, height: 104, destination: 'engine-room' }],
     blocks: [
-      // Frame 1 hook: the first ? block and coin sit inside the opening viewport.
-      { id: 'origin-question', kind: 'question', x: 172, y: 336, width: 48, height: 48, contentKey: 'stats.cairo' },
-      { id: 'origin-brick-a', kind: 'brick', x: 220, y: 336, width: 48, height: 48 },
-      { id: 'origin-coin', kind: 'coin', x: 252, y: 330, width: 40, height: 40 },
-      { id: 'origin-stat-merchants', kind: 'question', x: 420, y: 336, width: 48, height: 48, contentKey: 'stats.merchants' },
-      { id: 'origin-brick-b', kind: 'brick', x: 468, y: 336, width: 48, height: 48 },
+      // Frame 1 hook: ONE contiguous [?][Brick][?] bar at the 390px right edge —
+      // tiles 1-2 fully framed, tile 3 peeking ~30% in from the edge. No loose coin.
+      { id: 'origin-question', kind: 'question', x: 188, y: 336, width: 48, height: 48, contentKey: 'stats.cairo' },
+      { id: 'origin-brick-a', kind: 'brick', x: 236, y: 336, width: 48, height: 48 },
+      { id: 'origin-question-b', kind: 'question', x: 284, y: 336, width: 48, height: 48, contentKey: 'stats.merchants' },
       { id: 'origin-stat-downloads', kind: 'question', x: 640, y: 336, width: 48, height: 48, contentKey: 'stats.downloads' },
       { id: 'origin-stat-chess', kind: 'question', x: 900, y: 336, width: 48, height: 48, contentKey: 'stats.chessElo' },
       { id: 'origin-lang-ar', kind: 'coin', x: 2060, y: 448, width: 40, height: 40, contentKey: 'langs.ar' },

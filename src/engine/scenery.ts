@@ -64,15 +64,13 @@ function originBackdrop(ctx: Ctx, cameraX: number, width: number, height: number
   const haze = ctx.createLinearGradient(0, height * 0.5, 0, height * 0.85);
   haze.addColorStop(0, 'rgba(255, 228, 181, 0)');
   haze.addColorStop(1, 'rgba(255, 228, 181, 0.42)');
-  ctx.fillStyle = haze;
-  ctx.fillRect(0, height * 0.5, width, height * 0.35);
+  ctx.fillStyle = haze; ctx.fillRect(0, height * 0.5, width, height * 0.35);
   // Hazed desert plain so the far skyline sits on ground, never on open sky.
   const plain = ctx.createLinearGradient(0, height * 0.72, 0, height * 0.82);
   plain.addColorStop(0, 'rgba(240, 214, 176, 0)');
   plain.addColorStop(0.4, 'rgba(230, 198, 156, 0.5)');
   plain.addColorStop(1, 'rgba(230, 198, 156, 0.55)');
-  ctx.fillStyle = plain;
-  ctx.fillRect(0, height * 0.72, width, height * 0.1);
+  ctx.fillStyle = plain; ctx.fillRect(0, height * 0.72, width, height * 0.1);
   cairoSkyline(ctx, cameraX, width, height * 0.76);
   // Layered sunlit hills, two depths, one quieter than the other.
   for (const [depth, base, radius, color, highlight] of [[0.42, height * 0.86, 190, '#A9C08A', '#BDD19C'], [0.58, height * 0.94, 150, '#8AAE6B', '#9FC488']] as const) {
@@ -82,10 +80,12 @@ function originBackdrop(ctx: Ctx, cameraX: number, width: number, height: number
     for (let i = start; i <= end; i++) {
       const x = i * step + hash(i * 2.7) * step * 0.4 - cameraX * depth;
       const r = radius * (0.72 + hash(i) * 0.5);
-      ctx.fillStyle = color;
-      ctx.beginPath(); ctx.arc(x, base, r, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = highlight;
-      ctx.beginPath(); ctx.arc(x - r * 0.16, base - r * 0.16, r * 0.62, Math.PI * 1.06, Math.PI * 1.66); ctx.fill();
+      // Stepped pixel mounds, lit along the upper-left contour — no vector blobs.
+      for (let s = 0; s < r; s += 7) {
+        const half = Math.sqrt(Math.max(0, r * r - s * s));
+        fill(ctx, color, x - half, base - s - 7, half * 2, 7);
+        if (s > r * 0.35) fill(ctx, highlight, x - half + 2, base - s - 7, half * 0.9, 7);
+      }
     }
   }
 }

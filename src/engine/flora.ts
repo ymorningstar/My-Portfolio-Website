@@ -143,7 +143,9 @@ export function drawFlora(ctx: Ctx, level: WorldLevel, cameraX: number, width: n
       if (roll < 0.52) flower(ctx, x, base, h, color, warm ? '#5A5A38' : '#3E6B35', time, phase);
       else if (roll < 0.8) tuft(ctx, x, base, warm ? '#4A4E30' : '#3F5F35', warm ? '#78845D' : '#5E8F46', warm ? '#A9B079' : '#86B25C', time, phase);
       else if (roll < 0.9) fern(ctx, x, base, warm ? '#4A4E30' : '#3F5F35', warm ? '#A9B079' : '#86B25C', time, phase);
-      else bush(ctx, x - 12, base, 30, warm ? '#3F4A30' : '#2E5A34', warm ? '#78845D' : '#4A8A46', warm ? '#B9BC84' : '#8CC263');
+      // 1-1 uses the authentic atlas shrubs; the meadow adds only soft ground flora.
+      else if (warm) bush(ctx, x - 12, base, 30, '#3F4A30', '#78845D', '#B9BC84');
+      else fern(ctx, x, base, '#3F5F35', '#86B25C', time, phase);
     } else if (level.id === 'underground') {
       if (roll < 0.5) moss(ctx, x - 10, base, phase);
       else if (roll < 0.74) fiber(ctx, x, base, time, phase);

@@ -18,15 +18,37 @@ const hash = (n: number) => {
   return v - Math.floor(v);
 };
 
+/** Giza limestone: stepped courses, sunlit west face, shaded east face, haze behind. */
 function drawPyramid(ctx: Ctx, item: Landmark, x: number) {
-  const y = item.y, w = item.width, h = item.height;
-  ctx.fillStyle = item.color ?? '#D6A15F';
-  ctx.beginPath(); ctx.moveTo(px(x), px(y + h)); ctx.lineTo(px(x + w * 0.5), px(y)); ctx.lineTo(px(x + w), px(y + h)); ctx.fill();
-  ctx.fillStyle = '#A8754C';
-  ctx.beginPath(); ctx.moveTo(px(x + w * 0.5), px(y)); ctx.lineTo(px(x + w), px(y + h)); ctx.lineTo(px(x + w * 0.53), px(y + h)); ctx.fill();
-  ctx.fillStyle = '#F2CE8E';
-  ctx.beginPath(); ctx.moveTo(px(x + w * 0.5), px(y)); ctx.lineTo(px(x + w * 0.42), px(y + 22)); ctx.lineTo(px(x + w * 0.58), px(y + 22)); ctx.fill();
-  for (let row = 1; row < 7; row++) fill(ctx, '#815C45', x + row * 15, y + h - row * 25, w - row * 30, 2);
+  const baseY = item.y + item.height;
+  const apexX = x + item.width * 0.5;
+  const apexY = item.y;
+  // A second, hazed pyramid further out on the plateau gives the scene real depth.
+  const fw = item.width * 0.46, fh = item.height * 0.52, fx = x + item.width * 0.62;
+  ctx.fillStyle = '#E2C69C';
+  ctx.beginPath(); ctx.moveTo(px(fx), px(baseY)); ctx.lineTo(px(fx + fw * 0.5), px(baseY - fh)); ctx.lineTo(px(fx + fw), px(baseY)); ctx.fill();
+  ctx.fillStyle = '#D3B189';
+  ctx.beginPath(); ctx.moveTo(px(fx + fw * 0.5), px(baseY - fh)); ctx.lineTo(px(fx + fw), px(baseY)); ctx.lineTo(px(fx + fw * 0.52), px(baseY)); ctx.fill();
+  fill(ctx, 'rgba(96, 66, 40, 0.2)', x - 14, baseY - 3, item.width + 28, 5);
+  // Each course is its own stone band: the silhouette steps like real pixel art.
+  const rows = 24;
+  const rowH = item.height / rows;
+  for (let r = 0; r < rows; r++) {
+    const y = apexY + r * rowH;
+    const half = ((r + 1) / rows) * item.width * 0.5;
+    const left = apexX - half;
+    const lip = r % 4 === 0;
+    fill(ctx, lip ? '#E9C48D' : '#F0D09C', left, y, half, rowH);
+    fill(ctx, lip ? '#BE9257' : '#C89D64', apexX, y, half, rowH);
+    fill(ctx, 'rgba(255, 240, 205, 0.45)', left, y, half * 0.55, 1);
+    fill(ctx, 'rgba(112, 76, 40, 0.26)', left, y + rowH - 1, half * 2, 1);
+    for (let j = left + 10 + (r % 2) * 9; j < apexX + half - 6; j += 20) {
+      fill(ctx, j < apexX ? 'rgba(150, 108, 62, 0.32)' : 'rgba(96, 62, 30, 0.32)', j, y + 1, 1, rowH - 2);
+    }
+  }
+  fill(ctx, 'rgba(96, 64, 34, 0.35)', apexX - 1, apexY + 5, 2, item.height - 5);
+  fill(ctx, '#F8E3B4', apexX - 3, apexY, 6, 5);
+  fill(ctx, '#FFF6DC', apexX - 3, apexY, 2, 5);
 }
 
 /** Midground landmarks only: celestial bodies and clouds have their own layers. */
@@ -159,11 +181,14 @@ function drawTerrain(ctx: Ctx, level: WorldLevel, cameraX: number, width: number
     if (worldX % 160 === 0) fill(ctx, level.palette.groundTop, x + 5, groundScreenY + 30, 3, 3);
   }
   if (level.id === 'origin') {
-    const sceneryX = -((cameraX * 0.22) % 16);
-    for (let i = -1; i < Math.ceil(width / 16) + 2; i++) {
-      const sx = sceneryX + i * 16;
-      if (i % 18 < 6) drawTile(ctx, i % 18 === 0 ? 'hill-left' : i % 18 === 5 ? 'hill-right' : 'hill-top', sx, groundScreenY - 48, time);
-      if (i % 15 >= 2 && i % 15 <= 4) drawTile(ctx, i % 15 === 2 ? 'bush-left' : i % 15 === 4 ? 'bush-right' : 'bush-middle', sx, groundScreenY - 16, time);
+    // Ground-locked Mario shrubs: complete clusters only, flush on the grass line.
+    // No floating hill strips, no half-tile bush edges clipped along the terrain.
+    const first = Math.floor(cameraX / 16) - 1;
+    const last = Math.ceil((cameraX + width) / 16) + 1;
+    for (let i = first; i <= last; i++) {
+      const slot = ((i % 26) + 26) % 26;
+      if (slot > 4) continue;
+      drawTile(ctx, slot === 0 ? 'bush-left' : slot === 4 ? 'bush-right' : 'bush-middle', i * 16 - cameraX, groundScreenY - 16, time);
     }
   }
 }
