@@ -1,0 +1,12 @@
+node_modules/
+.tmp-refs/
+dist/
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+.git/
+public/audio/*.mp3
+public/*.pdf
+*.png
+*.jpg
+*.webp
