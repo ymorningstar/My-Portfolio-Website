@@ -70,6 +70,8 @@ export class PhysicsEngine {
   private nearbyPortal: PhysicsSnapshot['nearbyPortal'] = null;
   private warp: PipeWarp | null = null;
   private dizzyTimer = 0;
+  /** World 1-1 opening ramp: 65% run speed until Block 1, easing to 100% by Block 3 (first run only). */
+  private introRamp = true;
   private flag = { elapsed: 0, active: false, finished: false, lastFirework: 0 };
 
   constructor(private callbacks: PhysicsCallbacks = {}) {
@@ -118,6 +120,7 @@ export class PhysicsEngine {
   resetRun() {
     this.used.clear();
     this.coins = 0;
+    this.introRamp = true;
     this.teleport(0);
   }
 
@@ -131,6 +134,7 @@ export class PhysicsEngine {
     this.jumpBuffer = 0;
     this.coyote = 0;
     this.direction = 0;
+    if (worldIndex !== 0) this.introRamp = false;
     this.placeAtSpawn();
     if (typeof x === 'number' && Number.isFinite(x)) {
       const level = levels[this.index];
@@ -202,10 +206,13 @@ export class PhysicsEngine {
     const direction = this.dizzyTimer > 0 ? 0 : this.direction;
     this.coyote = p.grounded ? COYOTE_TIME : Math.max(0, this.coyote - dt);
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
+    // Opening ramp: 65% up to Block 1 (x=185), easing to 100% by Block 3 (x=329), then never again.
+    if (this.introRamp && this.index === 0 && p.x >= 330) this.introRamp = false;
+    const speed = this.introRamp && this.index === 0 ? SPEED * (0.65 + 0.35 * clamp((p.x - 185) / 144)) : SPEED;
     if (direction) {
       // Turning against momentum bites harder than accelerating from rest.
       const turning = p.vx !== 0 && Math.sign(p.vx) !== direction;
-      p.vx = approach(p.vx, direction * SPEED, (turning ? TURN_ACCEL : ACCEL) * dt);
+      p.vx = approach(p.vx, direction * speed, (turning ? TURN_ACCEL : ACCEL) * dt);
       p.facing = direction;
     } else p.vx = approach(p.vx, 0, DECEL * dt);
     if (this.jumpBuffer > 0 && (p.grounded || this.coyote > 0)) this.startJump();

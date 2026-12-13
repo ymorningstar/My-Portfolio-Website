@@ -9,7 +9,7 @@ import { audio } from './audio';
 import { drawBiome } from './biomes';
 import { FINALE_PLAZA_X } from './biome-details';
 import { PixelConfettiSystem } from './confetti';
-import { loadCarAssets } from './assetLoader';
+import { loadCarAssets, loadWorldExtras, type ExtraWorldId } from './assetLoader';
 import { createPhysicsEngine } from './physics';
 import { drawBlock, drawCharacter, drawCoin } from './sprites';
 import { drawWorldEffects } from './world-effects';
@@ -43,6 +43,7 @@ interface Camera { x: number; zoom: number; viewWidth: number }
 interface Press { id: number; x: number; y: number; wx: number; wy: number; at: number; kind: 'chess' | 'chest' | 'living' | 'crt'; interaction?: GameInteraction }
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const WORLD_SCALE = 240 / 640;
+const EXTRA_WORLD_ORDER: readonly ExtraWorldId[] = ['origin', 'engine-room', 'underground', 'showcase', 'beyond'];
 
 const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCanvas({ locale = 'en', paused = false, ready = false, chessOpen = false, finaleAnchorRef, progressBarRef, onInteraction, onChessWalkAway, onFinale, onWorldChange, onCoinsChange, onJourneyStart, onSecret, onToggleCrt }: GameCanvasProps, ref) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -175,6 +176,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         lookAhead = 0;
         audio.setWorldTrack(index);
         if (index === 4) void loadCarAssets();
+        void loadWorldExtras(EXTRA_WORLD_ORDER[index] ?? 'origin');
         cbRef.current.onWorldChange?.(index);
       },
       onFinale: () => {
@@ -184,6 +186,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     });
     engineRef.current = engine;
     engine.setPaused(paused);
+    void loadWorldExtras(EXTRA_WORLD_ORDER[engine.getState().currentBiomeIndex] ?? 'origin');
     const living = new LivingWorldController({
       onSfx: (name) => audio.playSfx(name),
       onDizzy: (duration) => engine.triggerDizzy(duration),
@@ -302,7 +305,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
           if (chest) openChest(chest.x, chest.y, chest.width);
         } else if (current.kind === 'living') {
           const snap = engine.getState();
-          const hit = living.tryInteract(levels[snap.currentBiomeIndex], current.wx, current.wy, snap.player.x + snap.player.width / 2, snap.player.y + snap.player.height, snap.isPlayingViolin, elapsed);
+          const hit = living.tryInteract(levels[snap.currentBiomeIndex], current.wx, current.wy, snap.player.x + snap.player.width / 2, snap.player.y + snap.player.height, snap.isPlayingViolin, elapsed, localeRef.current);
           if (hit === 'cat') cbRef.current.onSecret?.('cat');
         } else if (current.interaction) {
           cbRef.current.onInteraction?.(current.interaction);

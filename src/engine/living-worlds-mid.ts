@@ -1,4 +1,5 @@
 import type { WorldLevel } from '../data/levels';
+import type { Locale } from '../data/types';
 import type { LivingAssets } from './assetLoader';
 import type { LateWorldState, LivingHelpers } from './living-worlds-late';
 import { matchPropZone, triggerPropZone, type TappableBird } from './living-taps';
@@ -10,6 +11,7 @@ export interface LivingTapContext {
   playerX: number;
   playerY: number;
   isPlayingViolin: boolean;
+  locale?: Locale;
   airplane: { active: boolean; x: number; y: number };
   drone: DroneState;
   late: LateWorldState;
@@ -105,7 +107,7 @@ export function handleLivingTap(c: LivingTapContext, time: number, helpers: Livi
   // 6. Tap Trophy in 1-4 ("الكاس") or any grounded showcase/scenic prop across Worlds 1-1..1-5!
   const zone = matchPropZone(c.level.id, c.wx, c.wy);
   if (zone) {
-    const id = triggerPropZone(zone, helpers);
+    const id = triggerPropZone(zone, helpers, c.locale ?? 'en');
     if (id === 'trophy') c.late.trophyFlashAt = time;
     if (id === 'telescope') {
       c.stars.push({ x: 4650, y: 72, vx: 390, vy: 112, age: 0, life: 1.05 });

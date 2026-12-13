@@ -1,5 +1,7 @@
 import type { WorldLevel } from '../data/levels';
+import type { Locale } from '../data/types';
 import { getLoadedAssets, type LivingAssets } from './assetLoader';
+import { drawExtraWorldProps } from './living-worlds-extras';
 import type { SfxName } from './audio';
 import {
   createLateWorldState,
@@ -109,8 +111,8 @@ export class LivingWorldController {
     return checkLivingHover({ level, wx, wy, playerX, playerY, isPlayingViolin, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds, stars: this.stars });
   }
 
-  tryInteract(level: WorldLevel, wx: number, wy: number, playerX: number, playerY: number, isPlayingViolin: boolean, time = 0): 'cat' | 'other' | null {
-    return handleLivingTap({ level, wx, wy, playerX, playerY, isPlayingViolin, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds, stars: this.stars }, time, this.helpers());
+  tryInteract(level: WorldLevel, wx: number, wy: number, playerX: number, playerY: number, isPlayingViolin: boolean, time = 0, locale: Locale = 'en'): 'cat' | 'other' | null {
+    return handleLivingTap({ level, wx, wy, playerX, playerY, isPlayingViolin, locale, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds, stars: this.stars }, time, this.helpers());
   }
 
   update(dt: number, time: number, level: WorldLevel, playerX: number, playerY: number, playerFacing: -1 | 1, playerVx: number) {
@@ -545,6 +547,9 @@ export class LivingWorldController {
       }
     }
 
+    // 28 extra handcrafted props (balloon, bookstand, rover, radars, paintings, garage props…)
+    drawExtraWorldProps(ctx, level, cameraX, width, time, playerX);
+
     // Perched & flying sign birds (Worlds 1-1 & 1-5)
     const birds = assets.birdFrames;
     if (birds.length >= 3) {
@@ -642,10 +647,13 @@ export class LivingWorldController {
       const rise = 34 * (1 - Math.pow(1 - Math.min(pop.age / 0.35, 1), 3));
       const py = pop.y - rise;
       const alpha = clamp01((pop.life - pop.age) / 0.45);
+      const arabic = /[؀-ۿ]/.test(pop.text);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.direction = 'ltr';
-      ctx.font = '8px "Press Start 2P", monospace';
+      ctx.direction = arabic ? 'rtl' : 'ltr';
+      ctx.font = arabic
+        ? '700 12px "Cairo", "IBM Plex Sans Arabic", sans-serif'
+        : '8px "Press Start 2P", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const tw = ctx.measureText(pop.text).width;

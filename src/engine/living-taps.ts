@@ -1,4 +1,4 @@
-import type { WorldId } from '../data/types';
+import type { Locale, WorldId } from '../data/types';
 import type { LivingHelpers } from './living-worlds-late';
 
 export interface TappableBird {
@@ -50,12 +50,21 @@ export interface PropZone {
   rx: number;
   ry: number;
   popup: string;
+  popupAr?: string;
   color: string;
   sfx: 'kick' | 'vine' | 'powerup' | 'powerup-appears' | 'coin' | 'oneup' | 'bump';
   sparkKind: 'star' | 'pixel' | 'petal' | 'steam' | 'note' | 'popcorn' | 'heart';
   sparkColors: readonly string[];
   count: number;
   gravity: number;
+  /** Draw height for the 28 new extra props; undefined means the prop is painted by living-worlds.ts. */
+  h?: number;
+  /** Sprite frame index inside its sheet. */
+  frame?: number;
+  /** Bottom Y for wall/sky-mounted props (defaults to the world ground). */
+  wallY?: number;
+  /** Which extra sheet the sprite comes from. */
+  sheet?: 'world' | 'paintings';
 }
 
 const gY = 520;
@@ -106,6 +115,41 @@ export const PROP_ZONES: readonly PropZone[] = [
   { id: 'car-impala', world: 'beyond', x: 4816, y: gY - 36, rx: 94, ry: 40, popup: '1959 IMPALA!', color: '#FFE49E', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FFE49E', '#7DD3FC'], count: 7, gravity: 0 },
   { id: 'car-pontiac', world: 'beyond', x: 5199, y: gY - 36, rx: 96, ry: 40, popup: '1962 V8!', color: '#FFE49E', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FFE49E', '#F9A8D4'], count: 7, gravity: 0 },
   { id: 'cat-bed', world: 'beyond', x: 6715, y: gY - 24, rx: 46, ry: 28, popup: 'COZY!', color: '#FF9EC4', sfx: 'vine', sparkKind: 'heart', sparkColors: ['#FF5E8E', '#FF9EC4'], count: 4, gravity: -6 },
+
+  // ---- 28 EXTRA SPRITE PROPS (drawn by living-worlds-extras.ts) ----
+  // World 1-1
+  { id: 'x-balloon', world: 'origin', x: 4620, y: 150, rx: 62, ry: 72, frame: 0, h: 130, wallY: 215, popup: "Sky's the limit", popupAr: 'السما هي البداية', color: '#F59E0B', sfx: 'powerup-appears', sparkKind: 'star', sparkColors: ['#FCD34D', '#FFF7DC'], count: 7, gravity: -8 },
+  { id: 'x-bookstand', world: 'origin', x: 2260, y: 482, rx: 42, ry: 39, frame: 1, h: 78, popup: 'Always learning', popupAr: 'دايماً بتعلّم', color: '#5EEAD4', sfx: 'kick', sparkKind: 'pixel', sparkColors: ['#5EEAD4', '#F472B6', '#FDE68A'], count: 6, gravity: 60 },
+  { id: 'x-bicycle', world: 'origin', x: 4450, y: 494, rx: 50, ry: 26, frame: 2, h: 52, popup: 'Cairo breeze', popupAr: 'نسيم القاهرة', color: '#6EE7B7', sfx: 'coin', sparkKind: 'star', sparkColors: ['#6EE7B7', '#FDE68A'], count: 6, gravity: 0 },
+  { id: 'x-clock', world: 'origin', x: 6090, y: 462, rx: 27, ry: 58, frame: 3, h: 118, popup: 'Right on time', popupAr: 'في الميعاد بالظبط', color: '#FCD34D', sfx: 'coin', sparkKind: 'star', sparkColors: ['#FCD34D', '#FFF7DC'], count: 6, gravity: -6 },
+  { id: 'x-mailbox', world: 'origin', x: 3580, y: 486, rx: 21, ry: 34, frame: 4, h: 66, popup: 'Got mail!', popupAr: 'عندك رسالة!', color: '#F87171', sfx: 'coin', sparkKind: 'pixel', sparkColors: ['#EF4444', '#FFF7DC'], count: 5, gravity: -10 },
+  // World 1-2
+  { id: 'x-rover', world: 'engine-room', x: 1700, y: 502, rx: 32, ry: 18, frame: 0, h: 34, popup: 'Beep boop! Ready', popupAr: 'بيب بوب! جاهز', color: '#67E8F9', sfx: 'kick', sparkKind: 'star', sparkColors: ['#67E8F9', '#E0F2FE'], count: 6, gravity: 0 },
+  { id: 'x-arm', world: 'engine-room', x: 2260, y: 485, rx: 42, ry: 35, frame: 1, h: 70, popup: 'Engineered to last', popupAr: 'هندسة بدقة', color: '#93C5FD', sfx: 'kick', sparkKind: 'star', sparkColors: ['#E0F2FE', '#93C5FD'], count: 7, gravity: 40 },
+  { id: 'x-server', world: 'engine-room', x: 3850, y: 474, rx: 30, ry: 46, frame: 2, h: 92, popup: '99.99% Uptime', popupAr: 'شغال 99.99%', color: '#67E8F9', sfx: 'powerup', sparkKind: 'pixel', sparkColors: ['#67E8F9', '#FDE047'], count: 8, gravity: 0 },
+  { id: 'x-core', world: 'engine-room', x: 5260, y: 476, rx: 32, ry: 44, frame: 3, h: 88, popup: 'Core online', popupAr: 'الطاقة شغالة', color: '#7DD3FC', sfx: 'powerup-appears', sparkKind: 'star', sparkColors: ['#7DD3FC', '#E0F2FE'], count: 8, gravity: 0 },
+  { id: 'x-holo', world: 'engine-room', x: 6000, y: 506, rx: 42, ry: 15, frame: 4, h: 28, popup: 'System: Nominal', popupAr: 'النظام: ممتاز', color: '#67E8F9', sfx: 'powerup-appears', sparkKind: 'pixel', sparkColors: ['#67E8F9', '#A5F3FC'], count: 6, gravity: 0 },
+  // World 1-3
+  { id: 'x-penguin', world: 'underground', x: 2250, y: 491, rx: 27, ry: 29, frame: 0, h: 58, popup: 'sudo make coffee', popupAr: 'لينكس فوق الكل', color: '#6EE7B7', sfx: 'vine', sparkKind: 'star', sparkColors: ['#34D399', '#FFF7DC'], count: 6, gravity: 0 },
+  { id: 'x-fan', world: 'underground', x: 3200, y: 300, rx: 39, ry: 39, frame: 1, h: 70, wallY: 335, popup: 'Cooling the kernel', popupAr: 'تبريد الكيرنل', color: '#E2E8F0', sfx: 'kick', sparkKind: 'steam', sparkColors: ['#F1F5F9', '#CBD5E1'], count: 8, gravity: -20 },
+  { id: 'x-radar', world: 'underground', x: 3450, y: 488, rx: 38, ry: 33, frame: 2, h: 64, popup: '0 CVEs detected', popupAr: 'صفر ثغرات!', color: '#34D399', sfx: 'powerup', sparkKind: 'star', sparkColors: ['#34D399', '#A7F3D0'], count: 6, gravity: 0 },
+  { id: 'x-breaker', world: 'underground', x: 5050, y: 340, rx: 30, ry: 35, frame: 3, h: 68, wallY: 374, popup: 'Firewall armed', popupAr: 'الحماية شغالة', color: '#93C5FD', sfx: 'bump', sparkKind: 'star', sparkColors: ['#93C5FD', '#FCD34D'], count: 7, gravity: 30 },
+  { id: 'x-vault', world: 'underground', x: 4280, y: 485, rx: 40, ry: 36, frame: 4, h: 70, popup: 'AES-256 Locked', popupAr: 'مشفّر بالكامل', color: '#CBD5E1', sfx: 'coin', sparkKind: 'pixel', sparkColors: ['#E2E8F0', '#FCD34D'], count: 7, gravity: 10 },
+  // World 1-4 (3 paintings + 5 gallery props)
+  { id: 'x-paint-pyramids', world: 'showcase', x: 1560, y: 480, rx: 36, ry: 41, frame: 0, h: 80, sheet: 'paintings', popup: 'Van Gogh in Giza', popupAr: 'فان جوخ في الجيزة', color: '#FCD34D', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FCD34D', '#7DD3FC'], count: 6, gravity: -6 },
+  { id: 'x-paint-wave', world: 'showcase', x: 2615, y: 480, rx: 36, ry: 41, frame: 1, h: 80, sheet: 'paintings', popup: 'Ride the wave', popupAr: 'اركب الموجة', color: '#BAE6FD', sfx: 'vine', sparkKind: 'steam', sparkColors: ['#E0F2FE', '#7DD3FC'], count: 7, gravity: -4 },
+  { id: 'x-paint-mona', world: 'showcase', x: 4000, y: 480, rx: 36, ry: 41, frame: 2, h: 80, sheet: 'paintings', popup: 'She loves orange cats too', popupAr: 'حتى الموناليزا بتحب القطط البرتقالي', color: '#F9A8D4', sfx: 'vine', sparkKind: 'heart', sparkColors: ['#F9A8D4', '#FCD34D'], count: 5, gravity: -6 },
+  { id: 'x-bust', world: 'showcase', x: 5920, y: 476, rx: 26, ry: 44, frame: 0, h: 88, popup: 'Timeless craft', popupAr: 'إتقان كلاسيكي', color: '#FFF7DC', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FFF7DC', '#FCD34D'], count: 5, gravity: -4 },
+  { id: 'x-candelabra', world: 'showcase', x: 6200, y: 474, rx: 24, ry: 46, frame: 1, h: 92, popup: 'Royal light', popupAr: 'إضاءة ملكية', color: '#FCD34D', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FCD34D', '#F59E0B'], count: 6, gravity: -10 },
+  { id: 'x-fountain', world: 'showcase', x: 1840, y: 488, rx: 42, ry: 32, frame: 2, h: 64, popup: 'Make a wish', popupAr: 'اتمنّى أمنية', color: '#BAE6FD', sfx: 'coin', sparkKind: 'star', sparkColors: ['#BAE6FD', '#E0F2FE'], count: 8, gravity: -30 },
+  { id: 'x-hourglass', world: 'showcase', x: 3300, y: 480, rx: 27, ry: 40, frame: 3, h: 80, popup: 'Craft takes time', popupAr: 'الإتقان بياخد وقت', color: '#FCD34D', sfx: 'coin', sparkKind: 'pixel', sparkColors: ['#FCD34D', '#FFF7DC'], count: 5, gravity: 60 },
+  { id: 'x-globe', world: 'showcase', x: 4130, y: 489, rx: 28, ry: 31, frame: 4, h: 62, popup: 'Built for the world', popupAr: 'مبني للعالم كله', color: '#FCD34D', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FCD34D', '#7DD3FC'], count: 6, gravity: 0 },
+  // World 1-5
+  { id: 'x-traffic', world: 'beyond', x: 4118, y: 465, rx: 24, ry: 55, frame: 0, h: 110, popup: 'Green light — go!', popupAr: 'إشارة خضرا — انطلق!', color: '#4ADE80', sfx: 'coin', sparkKind: 'star', sparkColors: ['#4ADE80', '#FDE047'], count: 6, gravity: 0 },
+  { id: 'x-toolbox', world: 'beyond', x: 4060, y: 497, rx: 38, ry: 23, frame: 1, h: 46, popup: 'Tuned to perfection', popupAr: 'متظبط على الشعر', color: '#FCA5A5', sfx: 'kick', sparkKind: 'star', sparkColors: ['#E2E8F0', '#FCD34D'], count: 5, gravity: 0 },
+  { id: 'x-musicstand', world: 'beyond', x: 1640, y: 490, rx: 24, ry: 32, frame: 2, h: 62, popup: 'Now playing: Experience', popupAr: 'مقطوعة: Experience', color: '#FCD34D', sfx: 'vine', sparkKind: 'note', sparkColors: ['#FCD34D', '#FFF3C4'], count: 5, gravity: -6 },
+  { id: 'x-reel', world: 'beyond', x: 1900, y: 481, rx: 34, ry: 40, frame: 3, h: 78, popup: '4,000+ films', popupAr: 'أكتر من 4000 فيلم', color: '#FCD34D', sfx: 'coin', sparkKind: 'star', sparkColors: ['#FCD34D', '#F59E0B'], count: 6, gravity: -4 },
+  { id: 'x-chesstable', world: 'beyond', x: 5390, y: 494, rx: 50, ry: 26, frame: 4, h: 52, popup: '2490 Elo warm-up', popupAr: 'تسخين قبل اللغز', color: '#FCD34D', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FCD34D', '#FFF7DC'], count: 5, gravity: 0 },
 ];
 
 export function matchPropZone(world: WorldId, wx: number, wy: number): PropZone | undefined {
@@ -113,9 +157,9 @@ export function matchPropZone(world: WorldId, wx: number, wy: number): PropZone 
 }
 
 /** Fires celebratory particles, popup label, and sound when a user taps/clicks a living prop. */
-export function triggerPropZone(z: PropZone, helpers: LivingHelpers): string {
+export function triggerPropZone(z: PropZone, helpers: LivingHelpers, locale: Locale = 'en'): string {
   helpers.sfx(z.sfx);
-  helpers.popup(z.x, z.y - z.ry * 0.65 - 12, z.popup, z.color);
+  helpers.popup(z.x, z.y - z.ry * 0.65 - 12, locale === 'ar' && z.popupAr ? z.popupAr : z.popup, z.color);
   for (let i = 0; i < z.count; i++) {
     const t = i / Math.max(1, z.count);
     const angle = z.sparkKind === 'star' ? t * Math.PI * 2 : -Math.PI * 0.9 + t * Math.PI * 0.8;

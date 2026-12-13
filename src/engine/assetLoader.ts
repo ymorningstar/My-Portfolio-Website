@@ -376,6 +376,42 @@ export function loadLivingAssets(): Promise<LivingAssets> {
   return livingPromise;
 }
 
+/** Extra prop sheets: loaded lazily per world (each sheet is ~5 MB, so never block first paint). */
+export type ExtraWorldId = 'origin' | 'engine-room' | 'underground' | 'showcase' | 'beyond';
+const EXTRA_SHEETS: Record<ExtraWorldId, { file: string; count: number }> = {
+  origin: { file: 'world1-props-extra-sheet.png', count: 5 },
+  'engine-room': { file: 'world2-props-extra-sheet.png', count: 5 },
+  underground: { file: 'world3-props-extra-sheet.png', count: 5 },
+  showcase: { file: 'world4-props-extra-sheet.png', count: 5 },
+  beyond: { file: 'world5-props-extra-sheet.png', count: 5 },
+};
+const extraProps = new Map<string, HTMLCanvasElement[]>();
+const extraPromises = new Map<string, Promise<HTMLCanvasElement[]>>();
+
+export function loadWorldExtras(worldId: ExtraWorldId): Promise<HTMLCanvasElement[]> {
+  const existing = extraPromises.get(worldId);
+  if (existing) return existing;
+  const sheet = EXTRA_SHEETS[worldId];
+  const promise = Promise.all([
+    loadImage(`/sprites/${sheet.file}`),
+    worldId === 'showcase' ? loadImage('/sprites/world4-paintings-sheet.png') : Promise.resolve(null),
+  ]).then(([image, paintings]) => {
+    if (image) extraProps.set(worldId, sliceRowByGaps(keyWhiteBackground(image), sheet.count));
+    if (paintings) extraProps.set('paintings', sliceRowByGaps(keyWhiteBackground(paintings), 3));
+    return extraProps.get(worldId) ?? [];
+  });
+  extraPromises.set(worldId, promise);
+  return promise;
+}
+
+export function getWorldExtras(worldId: ExtraWorldId): HTMLCanvasElement[] {
+  return extraProps.get(worldId) ?? [];
+}
+
+export function getPaintingExtras(): HTMLCanvasElement[] {
+  return extraProps.get('paintings') ?? [];
+}
+
 export function loadCarAssets(): Promise<HTMLCanvasElement[]> {
   if (carFramesPromise) return carFramesPromise;
   carFramesPromise = loadImage('/sprites/cars-sheet.png').then((image) => {

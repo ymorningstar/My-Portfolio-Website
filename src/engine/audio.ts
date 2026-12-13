@@ -95,7 +95,8 @@ export class AudioEngine {
       const howl = new Howl({
         src: [`/audio/${name}.wav`],
         format: ['wav'],
-        preload: false,
+        // Decode short WAV SFX into Web Audio memory up-front so the very first jump/coin never stutters.
+        preload: true,
         volume: spec.volume,
         onplayerror: () => {
           if (Howler.ctx && Howler.ctx.state === 'suspended') {
