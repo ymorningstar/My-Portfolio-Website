@@ -223,7 +223,7 @@ function originBackdrop(ctx: Ctx, cameraX: number, width: number, height: number
 }
 
 /** World 1-2: Midnight Tech Metropolis — stepped glass-and-steel skyscrapers, cyan/amber window grids & beacons. */
-function engineBackdrop(ctx: Ctx, cameraX: number, width: number, height: number, time: number, groundY: number) {
+function engineBackdrop(ctx: Ctx, cameraX: number, width: number, height: number, time: number, groundY: number, onMidBackdrop?: () => void) {
   // Constellation data beams rippling across the upper sky
   const nodes = Array.from({ length: 7 }, (_, i) => ({
     x: ((i * 211 - cameraX * 0.1) % (width + 200) + width + 200) % (width + 200) - 100,
@@ -263,6 +263,7 @@ function engineBackdrop(ctx: Ctx, cameraX: number, width: number, height: number
       }
     }
   }
+  onMidBackdrop?.();
 
   // Midground architectural glass-and-steel skyscrapers
   const midDepth = 0.36;
@@ -676,11 +677,11 @@ function beyondBackdrop(ctx: Ctx, cameraX: number, width: number, time: number, 
 export { drawStreetlamps } from './streetlamps';
 
 /** Far and mid parallax architecture, behind landmarks, flora and terrain. */
-export function drawBackdrop(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, height: number, time: number) {
+export function drawBackdrop(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, height: number, time: number, onMidBackdrop?: () => void) {
   ctx.imageSmoothingEnabled = false;
   switch (level.id) {
     case 'origin': originBackdrop(ctx, cameraX, width, height, time, level.groundY); break;
-    case 'engine-room': engineBackdrop(ctx, cameraX, width, height, time, level.groundY); break;
+    case 'engine-room': engineBackdrop(ctx, cameraX, width, height, time, level.groundY, onMidBackdrop); break;
     case 'underground': undergroundBackdrop(ctx, cameraX, width, time, level.groundY); break;
     case 'showcase': showcaseBackdrop(ctx, cameraX, width, height, time, level.groundY); break;
     case 'beyond': beyondBackdrop(ctx, cameraX, width, time, level.groundY); break;

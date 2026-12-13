@@ -7,8 +7,10 @@ interface ControlHandlers {
 
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space']);
 const JUMP_KEYS = new Set(['ArrowUp', 'KeyW', 'Space']);
-const isInteractive = (target: EventTarget | null) =>
-  target instanceof Element && Boolean(target.closest('button, a, input, textarea, select, [contenteditable], [data-game-control]'));
+const isFormField = (target: EventTarget | null) =>
+  target instanceof Element && Boolean(target.closest('input, textarea, select, [contenteditable], .chess-sky-wrap'));
+const isButtonTarget = (target: EventTarget | null) =>
+  target instanceof Element && Boolean(target.closest('button, a, [data-game-control]'));
 
 /** Pointer Events cover touch, pen and mouse without duplicate touch handlers. */
 export function bindSplitControls(element: HTMLElement, handlers: ControlHandlers): () => void {
@@ -22,7 +24,7 @@ export function bindSplitControls(element: HTMLElement, handlers: ControlHandler
     handlers.onDirection(left === right ? 0 : left ? -1 : 1);
   };
   const pointerDown = (event: PointerEvent) => {
-    if ((event.pointerType === 'mouse' && event.button !== 0) || isInteractive(event.target)) return;
+    if ((event.pointerType === 'mouse' && event.button !== 0) || isFormField(event.target) || isButtonTarget(event.target)) return;
     const bounds = element.getBoundingClientRect();
     pointers.set(event.pointerId, event.clientX < bounds.left + bounds.width / 2 ? -1 : 1);
     try { element.setPointerCapture(event.pointerId); } catch { /* ignore synthetic touch */ }
@@ -38,7 +40,8 @@ export function bindSplitControls(element: HTMLElement, handlers: ControlHandler
     syncKeys();
   };
   const keyDown = (event: KeyboardEvent) => {
-    if (!MOVE_KEYS.has(event.code) || isInteractive(event.target)) return;
+    if (!MOVE_KEYS.has(event.code) || isFormField(event.target)) return;
+    if (event.code === 'Space' && isButtonTarget(event.target)) return;
     event.preventDefault();
     keys.add(event.code);
     if (JUMP_KEYS.has(event.code) && !event.repeat) handlers.onJump();

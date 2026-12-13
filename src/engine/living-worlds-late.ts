@@ -34,6 +34,8 @@ export interface CatState {
   facing: -1 | 1;
   idleTime: number;
   hopTimer: number;
+  pouncePhase?: 'idle' | 'crouch' | 'leap';
+  pounceProgress?: number;
 }
 
 export interface LateWorldState {
@@ -206,21 +208,21 @@ export function drawLateWorldProps(
         helpers.drawGrounded(ctx, stanchions, screenX, gY, 68);
       }
     }
-    // Brass floor uplights casting brightening golden volumetric cones onto the gallery
+    // Brass floor uplights casting clean golden volumetric beams (aligned directly inside brass barrel opening)
     for (const ux of [1415, 2715, 4015, 5315]) {
       const screenX = ux - cameraX;
       if (!onScreen(screenX - 60, 140, width)) continue;
       const prox = clamp01(1 - Math.abs(playerX - ux) / 280);
       const beamAlpha = 0.08 + prox * 0.16;
-      const beam = ctx.createLinearGradient(screenX, gY - 30, screenX + 58, gY - 175);
+      const beam = ctx.createLinearGradient(screenX + 2, gY - 38, screenX + 64, gY - 188);
       beam.addColorStop(0, `rgba(255, 232, 152, ${beamAlpha})`);
       beam.addColorStop(1, 'rgba(255, 232, 152, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(px(screenX - 2), px(gY - 34));
-      ctx.lineTo(px(screenX + 12), px(gY - 22));
-      ctx.lineTo(px(screenX + 94), px(gY - 178));
-      ctx.lineTo(px(screenX + 26), px(gY - 196));
+      ctx.moveTo(px(screenX - 2), px(gY - 40));
+      ctx.lineTo(px(screenX + 12), px(gY - 26));
+      ctx.lineTo(px(screenX + 98), px(gY - 184));
+      ctx.lineTo(px(screenX + 28), px(gY - 200));
       ctx.closePath();
       ctx.fill();
       helpers.drawGrounded(ctx, uplight, screenX, gY, 58);
@@ -287,7 +289,7 @@ export function drawLateWorldProps(
     // Cozy woven cat bed & milk bowl warmly placed beside the Final Castle steps
     const bedX = 6715 - cameraX;
     if (onScreen(bedX - 60, 120, width)) {
-      helpers.drawGrounded(ctx, catBed, bedX, gY - propTapBounce('cat-bed'), 46);
+      helpers.drawGrounded(ctx, catBed, bedX, gY - propTapBounce('cat-bed'), 56);
     }
     // Blinking owls perched flush on twilight streetlamp caps (`offset 460 + i * 760 + 15`)
     helpers.drawOwlOnLamp(ctx, assets.owlFrames, 1235, gY - 118, cameraX, width, time, 1.3);
@@ -310,6 +312,26 @@ export function drawCatCompanion(
   if (frames.length < 4 || !state.cat.initialized) return;
   const screenX = state.cat.x - cameraX;
   if (!onScreen(screenX - 40, 80, width)) return;
+
+  const pouncePhase = state.cat.pouncePhase ?? 'idle';
+  const leapLift = pouncePhase === 'leap' ? Math.sin((state.cat.pounceProgress ?? 0) * Math.PI) * 38 : 0;
+  const petHop = state.cat.hopTimer > 0 ? Math.sin((1 - state.cat.hopTimer / 0.44) * Math.PI) * 26 : 0;
+  const totalLift = Math.max(leapLift, petHop);
+  const shadowScale = Math.max(0.5, 1 - totalLift / 62);
+
+  // Soft ground shadow beneath the cat
+  ctx.fillStyle = `rgba(16, 18, 24, ${(0.28 * shadowScale).toFixed(2)})`;
+  ctx.fillRect(px(screenX - 16 * shadowScale), px(groundY - 2), Math.round(32 * shadowScale), 3);
+
+  if (pouncePhase === 'crouch' && assets.catPounceFrames[0]?.width) {
+    helpers.drawGrounded(ctx, assets.catPounceFrames[0], screenX, groundY + 1, 44, state.cat.facing < 0);
+    return;
+  }
+  if (pouncePhase === 'leap' && assets.catPounceFrames[1]?.width) {
+    helpers.drawGrounded(ctx, assets.catPounceFrames[1], screenX, groundY + 1 - totalLift, 60, state.cat.facing < 0);
+    return;
+  }
+
   const moving = Math.abs(state.cat.vx) > 16;
   let frameIndex = 0;
   if (moving) {
@@ -320,10 +342,5 @@ export function drawCatCompanion(
     frameIndex = cycle > 1.8 && cycle < 3.1 ? 1 : 0;
   }
   const targetH = moving ? 44 : 50;
-  const hopOffset = state.cat.hopTimer > 0 ? Math.sin((1 - state.cat.hopTimer / 0.44) * Math.PI) * 26 : 0;
-  const shadowScale = Math.max(0.55, 1 - hopOffset / 52);
-  // Soft ground shadow beneath the cat
-  ctx.fillStyle = `rgba(16, 18, 24, ${(0.28 * shadowScale).toFixed(2)})`;
-  ctx.fillRect(px(screenX - 16 * shadowScale), px(groundY - 2), Math.round(32 * shadowScale), 3);
-  helpers.drawGrounded(ctx, frames[frameIndex], screenX, groundY + 1 - hopOffset, targetH, state.cat.facing < 0);
+  helpers.drawGrounded(ctx, frames[frameIndex], screenX, groundY + 1 - totalLift, targetH, state.cat.facing < 0);
 }

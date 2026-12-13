@@ -13,9 +13,15 @@ export interface LivingAssets {
   world1Props: HTMLCanvasElement[];  // 5 props (0=airplane, 1=sedan, 2=appleTree, 3=sakuraTree, 4=palmTree)
   redApple: HTMLCanvasElement | null;
   world2Props: HTMLCanvasElement[];  // 5 props (0=drone, 1=neuralBrain, 2=dish, 3=vending, 4=telescope)
+  hyperloopTrain: HTMLCanvasElement | null;
+  neon404Frames: HTMLCanvasElement[]; // 2 frames (0=404 ERROR, 1=200 OK)
   world3Props: HTMLCanvasElement[];  // 5 props (0=scannerGate, 1=steamValve, 2=hackerDesk, 3=cctv, 4=crystals)
+  batFrames: HTMLCanvasElement[];     // 3 frames (0=hanging, 1=wingsUp, 2=wingsDown)
   world4Props: HTMLCanvasElement[];  // 5 props (0=stanchions, 1=trophy, 2=uplight, 3=easel, 4=gramophone)
+  metaArcade: HTMLCanvasElement | null;
   world5Props: HTMLCanvasElement[];  // 5 props (0=popcornCart, 1=directorChair, 2=gasPump, 3=violinCase, 4=catBed)
+  butterflyFrames: HTMLCanvasElement[]; // 2 frames (0=open, 1=flap)
+  catPounceFrames: HTMLCanvasElement[]; // 2 frames (0=crouch, 1=leap)
 }
 
 export interface GameAssets {
@@ -36,9 +42,15 @@ const emptyLiving = (): LivingAssets => ({
   world1Props: [],
   redApple: null,
   world2Props: [],
+  hyperloopTrain: null,
+  neon404Frames: [],
   world3Props: [],
+  batFrames: [],
   world4Props: [],
+  metaArcade: null,
   world5Props: [],
+  butterflyFrames: [],
+  catPounceFrames: [],
 });
 
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
@@ -96,18 +108,22 @@ function populateFromW2(img: HTMLImageElement) {
   const l = currentAssets.living;
   if (!l.owlFrames.length) l.owlFrames = cropKeys(img, 'pack-w2', ['owl_0', 'owl_1']);
   if (!l.world2Props.length) l.world2Props = cropKeys(img, 'pack-w2', ['w2_0', 'w2_1', 'w2_2', 'w2_3', 'w2_4']);
+  if (!l.hyperloopTrain) l.hyperloopTrain = cropAtlas(img, SPRITE_ATLAS['pack-w2'].hyperloop);
+  if (!l.neon404Frames.length) l.neon404Frames = cropKeys(img, 'pack-w2', ['neon404_0', 'neon404_1']);
   if (!extraProps.has('engine-room')) extraProps.set('engine-room', cropKeys(img, 'pack-w2', ['w2x_0', 'w2x_1', 'w2x_2', 'w2x_3', 'w2x_4']));
 }
 
 function populateFromW3(img: HTMLImageElement) {
   const l = currentAssets.living;
   if (!l.world3Props.length) l.world3Props = cropKeys(img, 'pack-w3', ['w3_0', 'w3_1', 'w3_2', 'w3_3', 'w3_4']);
+  if (!l.batFrames.length) l.batFrames = cropKeys(img, 'pack-w3', ['bat_0', 'bat_1', 'bat_2']);
   if (!extraProps.has('underground')) extraProps.set('underground', cropKeys(img, 'pack-w3', ['w3x_0', 'w3x_1', 'w3x_2', 'w3x_3', 'w3x_4']));
 }
 
 function populateFromW4(img: HTMLImageElement) {
   const l = currentAssets.living;
   if (!l.world4Props.length) l.world4Props = cropKeys(img, 'pack-w4', ['w4_0', 'w4_1', 'w4_2', 'w4_3', 'w4_4']);
+  if (!l.metaArcade) l.metaArcade = cropAtlas(img, SPRITE_ATLAS['pack-w4'].arcade_0);
   if (!extraProps.has('showcase')) extraProps.set('showcase', cropKeys(img, 'pack-w4', ['w4x_0', 'w4x_1', 'w4x_2', 'w4x_3', 'w4x_4']));
   if (!extraProps.has('paintings')) extraProps.set('paintings', cropKeys(img, 'pack-w4', ['paint_0', 'paint_1', 'paint_2']));
 }
@@ -117,6 +133,8 @@ function populateFromW5(img: HTMLImageElement) {
   if (!l.catFrames.length) l.catFrames = cropKeys(img, 'pack-w5', ['cat_0', 'cat_1', 'cat_2', 'cat_3']);
   if (!currentAssets.carFrames.length) currentAssets.carFrames = cropKeys(img, 'pack-w5', ['car_0', 'car_1', 'car_2']);
   if (!l.world5Props.length) l.world5Props = cropKeys(img, 'pack-w5', ['w5_0', 'w5_1', 'w5_2', 'w5_3', 'w5_4']);
+  if (!l.butterflyFrames.length) l.butterflyFrames = cropKeys(img, 'pack-w5', ['butterfly_0', 'butterfly_1']);
+  if (!l.catPounceFrames.length) l.catPounceFrames = cropKeys(img, 'pack-w5', ['cat_pounce_0', 'cat_pounce_1']);
   if (!extraProps.has('beyond')) extraProps.set('beyond', cropKeys(img, 'pack-w5', ['w5x_0', 'w5x_1', 'w5x_2', 'w5x_3', 'w5x_4']));
 }
 

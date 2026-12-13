@@ -361,11 +361,12 @@ export function drawBiome(
   flagProgress = 0,
   chestOpen = 0,
   locale: Locale = 'en',
+  onMidBackdrop?: () => void,
 ) {
   ctx.imageSmoothingEnabled = false;
   drawSkyGradient(ctx, level, width, height);
   drawCelestial(ctx, level, cameraX, width, height, time);
-  drawBackdrop(ctx, level, cameraX, width, height, time);
+  drawBackdrop(ctx, level, cameraX, width, height, time, onMidBackdrop);
   drawCloudLayer(ctx, level, cameraX, width, time);
   for (const landmark of level.landmarks) drawLandmark(ctx, landmark, cameraX, time, chestOpen);
   drawTerrain(ctx, level, cameraX, width, height, time);

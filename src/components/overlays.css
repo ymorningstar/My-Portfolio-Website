@@ -87,7 +87,7 @@
   100% { transform: scale(1); }
 }
 
-/* ---- Centered 5-World Interactive Stage Strip (Micro-LED Key Rail) ---- */
+/* ---- Centered 5-World Interactive Square Stage Buttons (matches site HUD pills) ---- */
 .hud-world-strip {
   position: fixed;
   z-index: 20;
@@ -95,120 +95,75 @@
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  align-items: stretch;
-  gap: 3px;
-  width: clamp(250px, 34vw, 440px);
-  height: 34px;
-  padding: 3px;
-  border: 2px solid rgba(255, 248, 224, .46);
-  border-bottom-color: rgba(10, 14, 26, .58);
-  border-right-color: rgba(10, 14, 26, .42);
-  border-radius: 2px;
-  background: rgba(11, 15, 28, .48);
-  box-shadow: 2px 2px 0 rgba(8, 12, 24, .34), inset 1px 1px 0 rgba(255, 250, 232, .12);
+  align-items: center;
+  gap: 4px;
   pointer-events: auto;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
 }
 .hud-world-pip {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 0 3px;
-  border: 1px solid rgba(255, 248, 224, .1);
+  padding: 0;
+  border: 2px solid rgba(255, 248, 224, .52);
+  border-bottom-color: rgba(10, 14, 26, .58);
+  border-right-color: rgba(10, 14, 26, .42);
   border-radius: 2px;
-  background: rgba(15, 20, 36, .46);
-  color: rgba(255, 248, 224, .54);
+  background: rgba(14, 18, 32, .42);
+  box-shadow: 2px 2px 0 rgba(8, 12, 24, .34), inset 1px 1px 0 rgba(255, 250, 232, .16);
+  color: rgba(255, 253, 245, .64);
   font: 700 8.5px/1 var(--font-pixel);
-  text-shadow: 0 1px 0 rgba(6, 10, 20, .7);
+  text-shadow: 0 1px 0 rgba(8, 12, 24, .75);
   cursor: pointer;
-  transition: color .2s ease, background .2s ease, border-color .2s ease, transform .14s cubic-bezier(.22,1,.36,1), text-shadow .2s ease;
-}
-.hud-world-pip::after {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 2px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--led, #FFD84D);
-  opacity: .14;
-  transition: opacity .22s ease, height .18s ease, box-shadow .22s ease, left .18s ease, right .18s ease;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform .14s cubic-bezier(.22,1,.36,1), background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
 }
 .hud-world-pip:hover {
-  background: rgba(25, 33, 56, .66);
-  border-color: rgba(255, 248, 224, .32);
+  background: rgba(20, 26, 44, .62);
+  border-color: rgba(255, 244, 206, .78);
   color: #FFFDF5;
+  transform: translateY(-1px);
 }
-.hud-world-pip:hover::after { opacity: .65; box-shadow: 0 0 5px var(--led, #FFD84D); }
-.hud-world-pip:active { transform: scale(.96); }
+.hud-world-pip:active { transform: translateY(0) scale(.97); }
 .hud-world-pip:focus-visible { outline: 2px solid #FFF3C8; outline-offset: 2px; z-index: 2; }
-.hud-world-done {
-  color: rgba(255, 244, 214, .8);
-  border-color: rgba(255, 248, 224, .18);
-}
-.hud-world-done::after { opacity: .38; }
+.hud-world-done { color: rgba(255, 253, 245, .86); }
 .hud-world-active {
-  background: rgba(19, 25, 44, .76);
-  border-color: rgba(255, 248, 224, .34);
-  color: #FFFFFF;
-  text-shadow: 0 0 7px var(--led, #FFD84D), 0 1px 0 #070B14;
-}
-.hud-world-active::after {
-  left: 4px;
-  right: 4px;
-  height: 3px;
-  opacity: 1;
-  box-shadow: 0 0 8px var(--led, #FFD84D), 0 -2px 6px var(--led, #FFD84D);
+  border-color: rgba(255, 216, 77, .92);
+  background: rgba(255, 216, 77, .22);
+  color: #FFE78A;
+  box-shadow: 2px 2px 0 rgba(8, 12, 24, .34), 0 0 12px rgba(255, 216, 77, .42), inset 1px 1px 0 rgba(255, 250, 232, .26);
 }
 @keyframes hud-led-chase {
   0%, 100% {
-    background: rgba(12, 16, 28, .48);
-    color: rgba(255, 248, 224, .42);
-    border-color: rgba(255, 248, 224, .1);
-    text-shadow: none;
+    background: rgba(14, 18, 32, .42);
+    border-color: rgba(255, 248, 224, .38);
+    color: rgba(255, 253, 245, .52);
+    box-shadow: 2px 2px 0 rgba(8, 12, 24, .34);
   }
   25%, 55% {
-    background: rgba(26, 35, 60, .86);
-    color: #FFFFFF;
-    border-color: rgba(255, 248, 224, .56);
-    text-shadow: 0 0 9px var(--led, #FFD84D), 0 1px 0 #070B14;
+    background: rgba(255, 216, 77, .34);
+    border-color: #FFD84D;
+    color: #FFFDF0;
+    box-shadow: 2px 2px 0 rgba(8, 12, 24, .34), 0 0 12px rgba(255, 216, 77, .65);
   }
-}
-@keyframes hud-filament-chase {
-  0%, 100% { opacity: .12; height: 2px; box-shadow: none; }
-  25%, 55% { opacity: 1; height: 3px; left: 3px; right: 3px; box-shadow: 0 0 10px var(--led, #FFD84D), 0 -2px 9px var(--led, #FFD84D); }
 }
 .hud-worlds-cascade .hud-world-pip {
   animation: hud-led-chase 380ms ease-in-out 5;
   animation-delay: calc(var(--i, 0) * 65ms);
 }
-.hud-worlds-cascade .hud-world-pip::after {
-  animation: hud-filament-chase 380ms ease-in-out 5;
-  animation-delay: calc(var(--i, 0) * 65ms);
-}
 .hud-worlds-dimmed .hud-world-pip {
-  background: rgba(10, 14, 24, .34);
-  border-color: rgba(255, 248, 224, .07);
-  color: rgba(205, 214, 232, .38);
-  text-shadow: none;
-}
-.hud-worlds-dimmed .hud-world-pip::after {
-  opacity: .07;
-  height: 2px;
-  box-shadow: none;
+  background: rgba(14, 18, 32, .28);
+  border-color: rgba(255, 248, 224, .22);
+  color: rgba(255, 253, 245, .36);
+  box-shadow: 2px 2px 0 rgba(8, 12, 24, .2);
 }
 .hud-worlds-dimmed .hud-world-pip:hover {
+  background: rgba(20, 26, 44, .6);
+  border-color: rgba(255, 244, 206, .76);
   color: #FFFDF5;
-  background: rgba(25, 33, 56, .66);
-}
-.hud-worlds-dimmed .hud-world-pip:hover::after {
-  opacity: .72;
-  box-shadow: 0 0 6px var(--led, #FFD84D);
 }
 
 /* ---- HUD: sleek translucent pixel controls matching coin counter footprint ---- */
@@ -414,10 +369,8 @@
   .opening-actions { gap: 8px; }
   .boring-pill { min-height: 40px; padding-inline: 11px; }
   .hud-coin-counter { min-width: 78px; height: 32px; padding: 0 6px; font-size: 7.5px; }
-  .hud-world-strip { left: calc(50% - 2px); width: clamp(160px, calc(100vw - 196px), 204px); height: 32px; gap: 3px; padding: 2px; }
-  .hud-world-pip { font-size: 8px; padding-bottom: 3px; }
-  .hud-world-pip::after { left: 4px; right: 4px; }
-  .hud-world-active::after { left: 3px; right: 3px; }
+  .hud-world-strip { left: calc(50% - 2px); width: clamp(160px, calc(100vw - 196px), 198px); gap: 3px; }
+  .hud-world-pip { width: auto; flex: 1 1 0; min-width: 0; height: 32px; font-size: 8px; }
   .hud-pill { height: 32px; min-height: 32px; padding: 0 7px; font-size: 7.5px; }
   .hud-language { min-width: 48px; }
   .hud-audio { width: 30px; }

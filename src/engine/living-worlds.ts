@@ -22,6 +22,7 @@ import {
   type ShootingStar,
 } from './living-worlds-mid';
 import { createSignBirds, type TappableBird } from './living-taps';
+import { createMomentsState, drawHyperloopBackdrop, drawMomentsSkyAndFloor, updateMoments, type MomentsState } from './living-moments';
 
 type Ctx = CanvasRenderingContext2D;
 const px = (n: number) => Math.round(n);
@@ -65,6 +66,7 @@ export class LivingWorldController {
   private drone: DroneState = { phase: 'waiting', x: 2560, y: 120, timer: 0 };
   private stars: ShootingStar[] = [];
   private late: LateWorldState = createLateWorldState();
+  private moments: MomentsState = createMomentsState();
   private sakuraBurstDone = false;
   private sakuraTimer = 0;
   private coffeeTimer = 0;
@@ -89,6 +91,7 @@ export class LivingWorldController {
     this.airplane = { triggered: false, active: false, x: 1800, y: 112, contrailTimer: 0 };
     this.drone = { phase: 'waiting', x: 2560, y: 120, timer: 0 };
     this.late = createLateWorldState();
+    this.moments = createMomentsState();
     this.sakuraBurstDone = false;
     this.vendingTriggered = false;
     this.telescopeTriggered = false;
@@ -108,14 +111,14 @@ export class LivingWorldController {
   }
 
   isHoverInteractive(level: WorldLevel, wx: number, wy: number, playerX: number, playerY: number, isPlayingViolin: boolean): boolean {
-    return checkLivingHover({ level, wx, wy, playerX, playerY, isPlayingViolin, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds, stars: this.stars });
+    return checkLivingHover({ level, wx, wy, playerX, playerY, isPlayingViolin, airplane: this.airplane, drone: this.drone, late: this.late, moments: this.moments, birds: this.birds, stars: this.stars });
   }
 
   tryInteract(level: WorldLevel, wx: number, wy: number, playerX: number, playerY: number, isPlayingViolin: boolean, time = 0, locale: Locale = 'en'): 'cat' | 'other' | null {
-    return handleLivingTap({ level, wx, wy, playerX, playerY, isPlayingViolin, locale, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds, stars: this.stars }, time, this.helpers());
+    return handleLivingTap({ level, wx, wy, playerX, playerY, isPlayingViolin, locale, airplane: this.airplane, drone: this.drone, late: this.late, moments: this.moments, birds: this.birds, stars: this.stars }, time, this.helpers());
   }
 
-  update(dt: number, time: number, level: WorldLevel, playerX: number, playerY: number, playerFacing: -1 | 1, playerVx: number) {
+  update(dt: number, time: number, level: WorldLevel, playerX: number, playerY: number, playerFacing: -1 | 1, playerVx: number, locale: Locale = 'en') {
     if (level.id !== this.lastWorld) {
       this.lastWorld = level.id;
       this.sparks = [];
@@ -145,6 +148,10 @@ export class LivingWorldController {
     else if (level.id === 'engine-room') this.updateEngineRoom(dt, time, playerX);
     else if (level.id === 'underground') this.updateUnderground(dt, time, playerX);
     else updateLateWorlds(this.late, level.id, dt, time, playerX, playerFacing, playerVx, this.helpers());
+
+    updateMoments(this.moments, this.late, level, dt, time, playerX, locale, this.helpers());
+    this.late.cat.pouncePhase = this.moments.catPounce;
+    this.late.cat.pounceProgress = this.moments.catPounce === 'leap' ? Math.min(1, this.moments.catPounceTimer / 0.55) : 0;
 
     // Advance environmental particles & mini popups
     for (const s of this.sparks) {
@@ -483,6 +490,10 @@ export class LivingWorldController {
     this.drawGrounded(ctx, frame, screenX, capTopY + 3, 34);
   };
 
+  drawBackdropLayer(ctx: Ctx, level: WorldLevel, cameraX: number, width: number) {
+    drawHyperloopBackdrop(ctx, this.moments, getLoadedAssets().living, level, cameraX, width, this.helpers());
+  }
+
   /** Pass 1 (drawn BEHIND Youssif): grounded props, parked Cairo cars, trees, drone, cat companion, owls, shooting stars. */
   drawBackgroundLayer(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number) {
     const assets: LivingAssets = getLoadedAssets().living;
@@ -537,13 +548,17 @@ export class LivingWorldController {
         this.drawGrounded(ctx, sakuraTree, SAKURA_TREE_X - cameraX, gY + 2, 232);
       }
     } else if (level.id === 'engine-room') {
+      drawMomentsSkyAndFloor(ctx, this.moments, assets, level, cameraX, width, time, this.helpers());
       drawEngineLivingProps(ctx, level, assets, this.drone, this.stars, cameraX, width, time, playerX, this.helpers());
     } else if (level.id === 'underground') {
+      drawMomentsSkyAndFloor(ctx, this.moments, assets, level, cameraX, width, time, this.helpers());
       drawUndergroundLivingProps(ctx, level, assets, SCANNER_GATE_X, this.scannerState, cameraX, width, time, playerX, this.helpers());
     } else {
+      if (level.id === 'showcase') drawMomentsSkyAndFloor(ctx, this.moments, assets, level, cameraX, width, time, this.helpers());
       drawLateWorldProps(ctx, level, assets, this.late, cameraX, width, time, playerX, this.helpers());
       if (level.id === 'beyond') {
         drawCatCompanion(ctx, assets, this.late, cameraX, gY, width, time, this.helpers());
+        drawMomentsSkyAndFloor(ctx, this.moments, assets, level, cameraX, width, time, this.helpers());
       }
     }
 

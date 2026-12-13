@@ -16,6 +16,7 @@ import { drawBlock, drawCharacter, drawCoin } from './sprites';
 import { drawWorldEffects } from './world-effects';
 import { drawFloaters, drawParticles, raycastGroundY, type Floater, type GameInteraction, type Spark } from './effects-render';
 import { LivingWorldController } from './living-worlds';
+import { SpeedAirParticles } from './speed-air';
 
 export type { GameInteraction };
 interface GameCanvasProps {
@@ -128,6 +129,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     const camera: Camera = { x: 0, zoom: 1, viewWidth: 1 };
 
     const confetti = new PixelConfettiSystem();
+    const speedAir = new SpeedAirParticles();
     chestResetRef.current = () => {
       chestOpened = false;
       chestOpenProgress = 0;
@@ -337,7 +339,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       }
 
       if (!state.paused) {
-        living.update(dt, elapsed, level, playerCenterX, state.player.y + state.player.height, state.player.facing, state.player.vx);
+        living.update(dt, elapsed, level, playerCenterX, state.player.y + state.player.height, state.player.facing, state.player.vx, localeRef.current);
       }
       const exhibit = exhibitAt(state.worldId, playerCenterX);
       const gateExhibit = state.worldId === 'showcase' && exhibit?.links?.length ? exhibit : null;
@@ -430,7 +432,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       ctx.imageSmoothingEnabled = false;
       ctx.save();
       ctx.scale(WORLD_SCALE, WORLD_SCALE);
-      drawBiome(ctx, level, cameraX, camera.viewWidth, 640, elapsed, state.flagpole.progress, chestOpenProgress, localeRef.current);
+      drawBiome(ctx, level, cameraX, camera.viewWidth, 640, elapsed, state.flagpole.progress, chestOpenProgress, localeRef.current, () => living.drawBackdropLayer(ctx, level, cameraX, camera.viewWidth));
       drawWorldEffects(ctx, level, cameraX, camera.viewWidth, elapsed, playerCenterX, state.usedBlockIds, localeRef.current, chestOpenProgress);
       living.drawBackgroundLayer(ctx, level, cameraX, camera.viewWidth, elapsed, playerCenterX);
       for (const block of level.blocks) {
@@ -464,42 +466,28 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       }
       if (wasGrounded && !state.player.grounded && state.player.vy < 0) squash = 1.045;
       squash += (1 - squash) * (1 - Math.exp(-dt * 15));
-      // Expressive speed-dust & velocity trails behind running Youssif (ramps up with speed, fades out when slowing/stopping).
+      // Harmonized Mix: ~25% crisp grounded running heel dust behind boots (keeping shadow clear) + ~75% subtle pale-ash air motes around Youssif's height
       const speedRatio = Math.min(1, Math.abs(state.player.vx) / 235);
-      if (state.player.grounded && speedRatio > 0.16) {
+      if (state.player.grounded && speedRatio > 0.22) {
         stepTimer += dt;
-        const interval = 0.21 - speedRatio * 0.145;
+        const interval = 0.26 - speedRatio * 0.14;
         if (stepTimer >= interval) {
           stepTimer = 0;
           const dir = state.player.vx !== 0 ? Math.sign(state.player.vx) : state.player.facing;
           particles.push({
-            x: state.player.x + 16 - dir * 13,
-            y: state.player.y + state.player.height - 2,
-            vx: -dir * (26 + speedRatio * 48),
-            vy: -14 - speedRatio * 18,
+            x: state.player.x + 16 - dir * 16,
+            y: state.player.y + state.player.height - 3,
+            vx: -dir * (18 + speedRatio * 28),
+            vy: -12 - speedRatio * 10,
             born: elapsed,
-            color: speedRatio > 0.65 ? '#FFF3D6' : '#E4DECF',
-            life: 0.22 + speedRatio * 0.22,
-            size: speedRatio > 0.7 ? 4 : 3,
-            alpha: 0.35 + speedRatio * 0.55,
+            color: '#DFD8C8',
+            life: 0.22 + speedRatio * 0.14,
+            size: 3,
+            alpha: 0.28 + speedRatio * 0.34,
           });
-          if (speedRatio > 0.52) {
-            particles.push({
-              x: state.player.x + 16 - dir * 16,
-              y: state.player.y + state.player.height - 12 - (Math.round(elapsed * 20) % 14),
-              vx: -dir * (52 + speedRatio * 70),
-              vy: -4,
-              born: elapsed,
-              color: 'rgba(255, 248, 224, 0.85)',
-              life: 0.18 + speedRatio * 0.12,
-              size: Math.round(4 + speedRatio * 4),
-              streak: true,
-              alpha: 0.25 + speedRatio * 0.5,
-            });
-          }
         }
       } else {
-        stepTimer = 0.16;
+        stepTimer = 0.2;
       }
       wasGrounded = state.player.grounded;
       previousVy = state.player.vy;
@@ -544,8 +532,9 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         violinVinePlayed = false;
       }
       floaters = floaters.filter((item) => elapsed - item.born < item.life);
-      // Draw non-note stat/coin text floaters in world space.
+      // Draw non-note stat/coin text floaters + subtle classic ash-gray drifting motes around Youssif's height inside 640p world space.
       drawFloaters(ctx, floaters, cameraX, elapsed, localeRef.current, 'text');
+      speedAir.updateAndDraw(ctx, state.player.x, state.player.y, state.player.height, state.player.vx, cameraX, dt, elapsed);
       ctx.restore();
 
       // Hold-direction subtle edge ripple
@@ -571,17 +560,19 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       const playerBottom = playerFeetY * WORLD_SCALE;
       const warp = state.pipeWarp;
       const clipped = Boolean(warp?.clip);
-      // Youssif & foreground living layer stay 100% visible, grounded, and freely controllable even in the Castle Plaza!
-      // Ground Shadow Fix: completely hidden during any Warp Pipe transition or flagpole slide.
+      // Harmonized dual-layer ground contact shadow (strictly hidden during Warp Pipe or flagpole slide)
       if (!warp && !state.flagpole.active && playerFeetY <= level.groundY + 2) {
         const surfaceY = raycastGroundY(level, playerCenterX, playerFeetY);
         const airHeight = Math.max(0, surfaceY - playerFeetY);
         const factor = clamp(1 - airHeight / 190, 0.28, 1);
         const shadowW = Math.round(28 * factor);
+        const coreW = Math.max(8, Math.round(shadowW * 0.66));
         const shadowH = Math.max(2, Math.round(3 * factor));
-        const shadowAlpha = (0.34 * factor * factor).toFixed(3);
-        ctx.fillStyle = `rgba(16, 18, 24, ${shadowAlpha})`;
-        ctx.fillRect(Math.round(playerCenter - shadowW / 2), Math.round(surfaceY * WORLD_SCALE - shadowH + 1), shadowW, shadowH);
+        const sy = Math.round(surfaceY * WORLD_SCALE - shadowH + 1);
+        ctx.fillStyle = `rgba(14, 16, 24, ${(0.18 * factor * factor).toFixed(3)})`;
+        ctx.fillRect(Math.round(playerCenter - shadowW / 2), sy, shadowW, shadowH);
+        ctx.fillStyle = `rgba(10, 12, 18, ${(0.24 * factor * factor).toFixed(3)})`;
+        ctx.fillRect(Math.round(playerCenter - coreW / 2), sy, coreW, Math.max(1, shadowH - 1));
       }
       if (clipped && warp) {
         ctx.save();
@@ -612,7 +603,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fill('evenodd');
       }
-      if (previousWorld !== state.currentBiomeIndex) { previousWorld = state.currentBiomeIndex; particles = []; floaters = []; }
+      if (previousWorld !== state.currentBiomeIndex) { previousWorld = state.currentBiomeIndex; particles = []; floaters = []; speedAir.reset(); }
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);

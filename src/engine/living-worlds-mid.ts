@@ -2,6 +2,7 @@ import type { WorldLevel } from '../data/levels';
 import type { Locale } from '../data/types';
 import type { LivingAssets } from './assetLoader';
 import type { LateWorldState, LivingHelpers } from './living-worlds-late';
+import { isMomentsHover, triggerMomentsTap, type MomentsState } from './living-moments';
 import { matchPropZone, triggerPropZone, type TappableBird } from './living-taps';
 
 export interface LivingTapContext {
@@ -15,6 +16,7 @@ export interface LivingTapContext {
   airplane: { active: boolean; x: number; y: number };
   drone: DroneState;
   late: LateWorldState;
+  moments: MomentsState;
   birds: TappableBird[];
   stars: ShootingStar[];
 }
@@ -27,12 +29,15 @@ export function checkLivingHover(c: LivingTapContext): boolean {
   if (c.level.id === 'engine-room' && (c.drone.phase === 'swoop' || c.drone.phase === 'scan' || c.drone.phase === 'zip') && Math.hypot(c.wx - c.drone.x, c.wy - c.drone.y) <= 54) return true;
   if (c.level.id === 'origin' && c.airplane.active && Math.hypot(c.wx - c.airplane.x, c.wy - c.airplane.y) <= 74) return true;
   if (c.birds.some((b) => b.world === c.level.id && !b.flying && Math.hypot(c.wx - b.x, c.wy - (b.y - 12)) <= 44)) return true;
+  if (isMomentsHover(c.moments, c.level, c.wx, c.wy)) return true;
   return Boolean(matchPropZone(c.level.id, c.wx, c.wy));
 }
 
-/** Executes interactive delight taps: Cat, Violin, Drone, Airplane, Perched Birds, Golden Trophy & ALL world props! */
+/** Executes interactive delight taps: Cat, Violin, Drone, Airplane, Perched Birds, 6 Signature Moments, Golden Trophy & ALL world props! */
 export function handleLivingTap(c: LivingTapContext, time: number, helpers: LivingHelpers): 'cat' | 'other' | null {
   const gY = c.level.groundY;
+  const momentHit = triggerMomentsTap(c.moments, c.late, c.level, c.wx, c.wy, c.playerX, time, c.locale ?? 'en', helpers);
+  if (momentHit) return momentHit;
   // 1. Pet the Orange Cat in World 1-5 -> joyful hop + pixel hearts + PURR!
   if (c.level.id === 'beyond' && c.late.cat.initialized && Math.hypot(c.wx - c.late.cat.x, c.wy - (gY - 26)) <= 54) {
     const cx = c.late.cat.x;

@@ -20,14 +20,13 @@ interface Props {
   onSelectWorld: (index: number) => void;
 }
 
-const WORLD_LEDS = ['#FFAD5C', '#48E5EC', '#34D399', '#F4C95D', '#F9A8D4'] as const;
 const WORLD_KEYS = ['origin', 'engineRoom', 'underground', 'showcase', 'beyond'] as const;
 
 /**
  * Lightweight game HUD:
  * - Slim top journey progress line (visible once walking)
  * - Mini retro coin counter (`coins / 77`) top-left
- * - Centered clickable numbers-only stage strip (`1 2 3 4 5`) with micro-LED filaments
+ * - Centered clickable square pixel stage buttons (`1 2 3 4 5`) matching site button style
  * - Balanced translucent AR/EN + Mute controls top-right
  */
 export default function Hud({ locale, muted, coins, world, started, finalePhase = 'none', progressBarRef, onLocale, onMute, onSelectWorld }: Props) {
@@ -76,10 +75,7 @@ export default function Hud({ locale, muted, coins, world, started, finalePhase 
           {levels.map((lvl, idx) => {
             const isActive = finalePhase === 'none' && world === idx;
             const isDone = finalePhase === 'none' && idx < world;
-            const style = {
-              '--led': WORLD_LEDS[idx] ?? '#FFD84D',
-              '--i': idx,
-            } as CSSProperties;
+            const style = { '--i': idx } as CSSProperties;
             const name = t.worlds[WORLD_KEYS[idx] ?? 'origin'].name;
             return (
               <button
@@ -90,7 +86,7 @@ export default function Hud({ locale, muted, coins, world, started, finalePhase 
                 aria-current={isActive ? 'step' : undefined}
                 aria-label={`${t.hud.world} ${lvl.chapter}: ${name}`}
                 title={`${lvl.chapter} · ${name}`}
-                onClick={() => onSelectWorld(idx)}
+                onClick={(event) => { event.currentTarget.blur(); onSelectWorld(idx); }}
               >
                 {idx + 1}
               </button>
@@ -103,14 +99,14 @@ export default function Hud({ locale, muted, coins, world, started, finalePhase 
         <div className="hud-actions">
           <button
             className="hud-pill hud-language"
-            onClick={() => { audio.playSfx('pause'); onLocale(ar ? 'en' : 'ar'); }}
+            onClick={(event) => { event.currentTarget.blur(); audio.playSfx('pause'); onLocale(ar ? 'en' : 'ar'); }}
             aria-label={t.common.languageLabel}
           >
             <Icon name="globe" /><span>{ar ? 'EN' : 'AR'}</span>
           </button>
           <button
             className="hud-pill hud-audio"
-            onClick={onMute}
+            onClick={(event) => { event.currentTarget.blur(); onMute(); }}
             aria-label={muted ? t.hud.unmute : t.hud.mute}
             aria-pressed={muted}
           >
