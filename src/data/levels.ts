@@ -61,7 +61,7 @@ export interface WorldLevel {
   flagpole: Point | null;
 }
 
-export const CHESS_EASTER_EGG = {
+const CHESS_EASTER_EGG = {
   fen: '8/1N2N3/2r5/3qp2R/QP2kp1K/5R2/6B1/6B1 w - - 0 1',
   solution: ['Qa8', 'Qd4', 'Re3#'],
 } as const;
@@ -268,7 +268,7 @@ export const levels = [
   },
   {
     id: 'beyond', chapter: '1-5', nameKey: 'worlds.beyond.name', subtitleKey: 'worlds.beyond.subtitle', introKey: 'worlds.beyond.intro',
-    width: 7360, spawn: { x: 140, y: 0 }, entryPipe: { id: 'beyond-entry', x: 0, y: 416, width: 104, height: 104 }, groundY: 520,
+    width: 7800, spawn: { x: 140, y: 0 }, entryPipe: { id: 'beyond-entry', x: 0, y: 416, width: 104, height: 104 }, groundY: 520,
     palette: { sky: '#162238', horizon: '#2C3A5E', far: '#E6A86E', ground: '#303A32', groundTop: '#78845D', accent: '#C89554', glow: '#F7D7A0' },
     landmarks: [
       { id: 'beyond-sun', kind: 'sun', x: 640, y: 256, width: 180, height: 180, color: '#FFB37A' },
@@ -323,7 +323,9 @@ export const levels = [
   },
 ] as const satisfies readonly WorldLevel[];
 
-export const levelById = Object.fromEntries(levels.map((level) => [level.id, level])) as Record<WorldId, (typeof levels)[number]>;
+const levelById = Object.fromEntries(levels.map((level) => [level.id, level])) as Record<WorldId, (typeof levels)[number]>;
+void CHESS_EASTER_EGG;
+void levelById;
 
 /** Exact total collectible coins across all 5 worlds (21 ? blocks + 56 coins = 77). */
 export const TOTAL_COINS = levels.reduce(

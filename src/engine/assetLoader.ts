@@ -274,43 +274,85 @@ function separateLooseRedApple(appleTree: HTMLCanvasElement): { tree: HTMLCanvas
   return { tree: copy, apple };
 }
 
-function boundsOf(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) {
-  const { data } = ctx.getImageData(x, y, width, height);
-  const total = width * height;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let left = width, top = height, right = -1, bottom = -1;
-  for (let start = 0; start < total; start++) {
-    if (visited[start] || (data[start * 4 + 3] ?? 0) < 200) continue;
-    let read = 0, write = 0;
-    queue[write++] = start;
-    visited[start] = 1;
-    let minX = width, minY = height, maxX = -1, maxY = -1;
-    while (read < write) {
-      const point = queue[read++] ?? 0;
-      const px = point % width, py = Math.floor(point / width);
-      minX = Math.min(minX, px); minY = Math.min(minY, py); maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
-      for (let ny = Math.max(0, py - 1); ny <= Math.min(height - 1, py + 1); ny++) {
-        for (let nx = Math.max(0, px - 1); nx <= Math.min(width - 1, px + 1); nx++) {
-          const next = ny * width + nx;
-          if (!visited[next] && (data[next * 4 + 3] ?? 0) >= 200) { visited[next] = 1; queue[write++] = next; }
-        }
+const livingWorldPromises = new Map<string, Promise<void>>();
+const namedSheetPromises = new Map<string, Promise<void>>();
+
+function loadNamedLivingSheet(key: 'cat' | 'owl' | 'birds' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5'): Promise<void> {
+  const existing = namedSheetPromises.get(key);
+  if (existing) return existing;
+  const l = currentAssets.living;
+  let promise: Promise<void>;
+  if (key === 'cat') {
+    promise = loadImage('/sprites/orange-cat-sheet.png').then((img) => {
+      if (img && !l.catFrames.length) l.catFrames = sliceRowByGaps(keyWhiteBackground(img), 4);
+    });
+  } else if (key === 'owl') {
+    promise = loadImage('/sprites/owl-sheet.png').then((img) => {
+      if (img && !l.owlFrames.length) l.owlFrames = sliceRowByGaps(keyWhiteBackground(img), 2);
+    });
+  } else if (key === 'birds') {
+    promise = loadImage('/sprites/birds-props-sheet.png').then((img) => {
+      if (img && !l.birdFrames.length) {
+        const [birds, props] = sliceTwoRowSheet(img, 3, 4);
+        l.birdFrames = birds;
+        l.commonProps = props;
       }
-    }
-    if (write <= 2) continue;
-    left = Math.min(left, minX); top = Math.min(top, minY); right = Math.max(right, maxX); bottom = Math.max(bottom, maxY);
+    });
+  } else {
+    const fileMap = {
+      w1: '/sprites/world1-props-sheet.png',
+      w2: '/sprites/world2-props-sheet.png',
+      w3: '/sprites/world3-props-sheet.png',
+      w4: '/sprites/world4-props-sheet.png',
+      w5: '/sprites/world5-props-sheet.png',
+    } as const;
+    promise = loadImage(fileMap[key]).then((img) => {
+      if (!img) return;
+      if (key === 'w1' && !l.world1Props.length) {
+        const props = sliceRowByGaps(keyWhiteBackground(img), 5);
+        if (props[2]) {
+          const separated = separateLooseRedApple(props[2]);
+          props[2] = separated.tree;
+          l.redApple = separated.apple;
+        }
+        l.world1Props = props;
+      } else if (key === 'w2' && !l.world2Props.length) l.world2Props = sliceRowByGaps(keyWhiteBackground(img), 5);
+      else if (key === 'w3' && !l.world3Props.length) l.world3Props = sliceRowByGaps(keyWhiteBackground(img), 5);
+      else if (key === 'w4' && !l.world4Props.length) l.world4Props = sliceRowByGaps(keyWhiteBackground(img), 5);
+      else if (key === 'w5' && !l.world5Props.length) l.world5Props = sliceRowByGaps(keyWhiteBackground(img), 5);
+    });
   }
-  return right < left || bottom < top ? null : { x: x + left, y: y + top, width: right - left + 1, height: bottom - top + 1 };
+  namedSheetPromises.set(key, promise);
+  return promise;
+}
+
+/** Loads only the living sprite sheets needed for the specified world (keeps Frame-1 boot & Lighthouse lean). */
+export function loadLivingForWorld(worldId: ExtraWorldId): Promise<void> {
+  const cached = livingWorldPromises.get(worldId);
+  if (cached) return cached;
+  const tasks: Promise<void>[] = [];
+  if (worldId === 'origin') tasks.push(loadNamedLivingSheet('w1'), loadNamedLivingSheet('birds'));
+  else if (worldId === 'engine-room') tasks.push(loadNamedLivingSheet('w2'), loadNamedLivingSheet('owl'));
+  else if (worldId === 'underground') tasks.push(loadNamedLivingSheet('w3'));
+  else if (worldId === 'showcase') tasks.push(loadNamedLivingSheet('w4'));
+  else if (worldId === 'beyond') tasks.push(loadNamedLivingSheet('w5'), loadNamedLivingSheet('cat'), loadNamedLivingSheet('owl'), loadNamedLivingSheet('birds'));
+  const p = Promise.all(tasks).then(() => undefined);
+  livingWorldPromises.set(worldId, p);
+  return p;
 }
 
 function sliceFrames(image: HTMLImageElement, count: number, horizontal: boolean): HTMLCanvasElement[] {
   const keyed = keyWhiteBackground(image);
   const ctx = keyed.getContext('2d', { willReadFrequently: true });
   if (!ctx) return [];
-  const cellWidth = horizontal ? Math.floor(keyed.width / count) : keyed.width;
-  const cellHeight = horizontal ? keyed.height : Math.floor(keyed.height / count);
+  const { width, height } = keyed;
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const cellWidth = horizontal ? Math.floor(width / count) : width;
+  const cellHeight = horizontal ? height : Math.floor(height / count);
   return Array.from({ length: count }, (_, i) => {
-    const item = boundsOf(ctx, horizontal ? i * cellWidth : 0, horizontal ? 0 : i * cellHeight, cellWidth, cellHeight);
+    const x0 = horizontal ? i * cellWidth : 0;
+    const y0 = horizontal ? 0 : i * cellHeight;
+    const item = tightBounds(data, width, x0, y0, x0 + cellWidth, y0 + cellHeight, 200, 3);
     return item ? cropCanvas(keyed, item.x, item.y, item.width, item.height) : document.createElement('canvas');
   });
 }
@@ -331,7 +373,6 @@ export function loadCoreAssets(): Promise<GameAssets> {
     if (dizzy) living.dizzyFrames = sliceRowByGaps(keyWhiteBackground(dizzy), 2);
     currentAssets = { tiles, characterFrames, carFrames: currentAssets.carFrames, living };
     prepareBiomeTiles(tiles);
-    void loadLivingAssets();
     return currentAssets;
   });
   return loaded;
@@ -341,38 +382,15 @@ export function loadCoreAssets(): Promise<GameAssets> {
 export function loadLivingAssets(): Promise<LivingAssets> {
   if (livingPromise) return livingPromise;
   livingPromise = Promise.all([
-    loadImage('/sprites/orange-cat-sheet.png'),
-    loadImage('/sprites/owl-sheet.png'),
-    loadImage('/sprites/birds-props-sheet.png'),
-    loadImage('/sprites/world1-props-sheet.png'),
-    loadImage('/sprites/world2-props-sheet.png'),
-    loadImage('/sprites/world3-props-sheet.png'),
-    loadImage('/sprites/world4-props-sheet.png'),
-    loadImage('/sprites/world5-props-sheet.png'),
-  ]).then(([cat, owl, birdsProps, w1, w2, w3, w4, w5]) => {
-    const l = currentAssets.living;
-    if (cat) l.catFrames = sliceRowByGaps(keyWhiteBackground(cat), 4);
-    if (owl) l.owlFrames = sliceRowByGaps(keyWhiteBackground(owl), 2);
-    if (birdsProps) {
-      const [birds, props] = sliceTwoRowSheet(birdsProps, 3, 4);
-      l.birdFrames = birds;
-      l.commonProps = props;
-    }
-    if (w1) {
-      const props = sliceRowByGaps(keyWhiteBackground(w1), 5);
-      if (props[2]) {
-        const separated = separateLooseRedApple(props[2]);
-        props[2] = separated.tree;
-        l.redApple = separated.apple;
-      }
-      l.world1Props = props;
-    }
-    if (w2) l.world2Props = sliceRowByGaps(keyWhiteBackground(w2), 5);
-    if (w3) l.world3Props = sliceRowByGaps(keyWhiteBackground(w3), 5);
-    if (w4) l.world4Props = sliceRowByGaps(keyWhiteBackground(w4), 5);
-    if (w5) l.world5Props = sliceRowByGaps(keyWhiteBackground(w5), 5);
-    return l;
-  });
+    loadNamedLivingSheet('cat'),
+    loadNamedLivingSheet('owl'),
+    loadNamedLivingSheet('birds'),
+    loadNamedLivingSheet('w1'),
+    loadNamedLivingSheet('w2'),
+    loadNamedLivingSheet('w3'),
+    loadNamedLivingSheet('w4'),
+    loadNamedLivingSheet('w5'),
+  ]).then(() => currentAssets.living);
   return livingPromise;
 }
 

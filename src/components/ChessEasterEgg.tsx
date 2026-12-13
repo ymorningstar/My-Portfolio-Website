@@ -5,6 +5,7 @@ import type { Locale } from '../data/types';
 import { audio } from '../engine/audio';
 import { getTranslation } from '../data/i18n';
 import Icon from './Icon';
+import './contact.css';
 
 const FEN = '8/1N2N3/2r5/3qp2R/QP2kp1K/5R2/6B1/6B1 w - - 0 1';
 

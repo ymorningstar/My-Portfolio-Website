@@ -61,7 +61,7 @@ export function raycastGroundY(level: WorldLevel, centerX: number, feetY: number
 }
 
 type Ctx = CanvasRenderingContext2D;
-export interface Spark { x: number; y: number; vx: number; vy: number; born: number; color: string; life: number }
+export interface Spark { x: number; y: number; vx: number; vy: number; born: number; color: string; life: number; size?: number; streak?: boolean; alpha?: number }
 export interface Floater { x: number; y: number; text: string; born: number; life: number; color: string; note: boolean }
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const SCALE = 240 / 640;
@@ -119,21 +119,29 @@ export function drawFloaters(
   ctx.globalAlpha = 1;
 }
 
-/** Firework shards have two pixel layers; all coordinates snap to the pixel grid. */
+/** Firework shards & running speed-dust trails; all coordinates snap cleanly to the pixel grid. */
 export function drawParticles(ctx: Ctx, items: readonly Spark[], cameraX: number, elapsed: number) {
   for (const p of items) {
     const age = elapsed - p.born;
+    const progress = Math.min(1, age / p.life);
     const x = p.x + p.vx * age;
-    const y = p.y + p.vy * age + 90 * age * age;
+    const y = p.y + p.vy * age + (p.streak ? 16 : 90) * age * age;
     const firework = p.life > 1;
-    const size = firework ? 4 : 3;
+    const baseSize = p.size ?? (firework ? 4 : 3);
+    const fade = (1 - progress) * (p.alpha ?? 1);
     ctx.fillStyle = p.color;
     if (firework) {
-      ctx.globalAlpha = Math.max(0, (1 - age / p.life) * 0.34);
+      ctx.globalAlpha = Math.max(0, fade * 0.34);
       ctx.fillRect(Math.round((x - p.vx * 0.045 - cameraX) * SCALE), Math.round((y - p.vy * 0.045) * SCALE), 2, 2);
     }
-    ctx.globalAlpha = Math.max(0, 1 - age / p.life);
-    ctx.fillRect(Math.round((x - cameraX) * SCALE), Math.round(y * SCALE), size, size);
+    ctx.globalAlpha = Math.max(0, fade);
+    if (p.streak) {
+      const w = Math.max(2, Math.round(baseSize * (1 - progress * 0.45)));
+      ctx.fillRect(Math.round((x - cameraX) * SCALE), Math.round(y * SCALE), w, 2);
+    } else {
+      const s = progress > 0.68 ? Math.max(2, baseSize - 1) : baseSize;
+      ctx.fillRect(Math.round((x - cameraX) * SCALE), Math.round(y * SCALE), s, s);
+    }
   }
   ctx.globalAlpha = 1;
 }

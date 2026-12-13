@@ -1,6 +1,6 @@
 import { levels } from '../data/levels';
 
-export const WARP_DURATION = 1.4;
+const WARP_DURATION = 1.4;
 export interface WarpBody { x: number; y: number; height: number; grounded: boolean; facing: -1 | 1 }
 export interface WarpEvents {
   onWorldChange: (index: number) => void;

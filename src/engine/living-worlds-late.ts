@@ -225,7 +225,7 @@ export function drawLateWorldProps(
       helpers.drawGrounded(ctx, uplight, screenX, gY, 58);
     }
     // Marble pedestal golden trophy with crisp 4-point pixel shine
-    const trophyX = 2120 - cameraX;
+    const trophyX = 2175 - cameraX;
     if (onScreen(trophyX - 50, 100, width)) {
       helpers.drawGrounded(ctx, trophy, trophyX, gY, 134);
       const pulse = 0.4 + 0.6 * Math.abs(Math.sin(time * 3.1));

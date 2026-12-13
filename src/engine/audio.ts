@@ -1,6 +1,6 @@
 import { Howl, Howler } from 'howler';
 
-export type TrackName = 'world-1' | 'world-2' | 'world-3' | 'world-4' | 'world-5';
+type TrackName = 'world-1' | 'world-2' | 'world-3' | 'world-4' | 'world-5';
 export type SfxName =
   | 'jump'
   | 'coin'
@@ -48,15 +48,17 @@ const EAGER_SFX: readonly SfxName[] = [
  * Bulletproof Howler audio engine:
  * - 15 authentic NES Super Mario Bros. WAV SFX (zero procedural oscillators)
  * - 5 custom-looped MP3 world soundtracks (`html5: true`, `loop: true`, `preload: false`)
- * - Synchronous user-gesture playback + `playerror` recovery + AudioContext auto-resume
- *   so audio never hangs or silently fails on iOS Safari, Android Chrome, or desktop browsers.
+ * - Generation tokens (`trackGen`) preventing rapid-warp fade races
+ * - Recovers from both WebAudio `'suspended'` & iOS `'interrupted'`, plus tab-switch HTML5 stalls
  */
-export class AudioEngine {
+class AudioEngine {
   private tracks = new Map<TrackName, Howl>();
   private sfx = new Map<SfxName, Howl>();
   private lastPlayed = new Map<SfxName, number>();
   private fadeTimers = new Map<TrackName, number>();
   private volumeSettleTimers = new Map<TrackName, number>();
+  private resumeTimer: number | undefined;
+  private trackGen = new Map<TrackName, number>();
   private warmed = new Set<TrackName>();
   private muted = false;
   private started = false;
@@ -86,6 +88,18 @@ export class AudioEngine {
         onloaderror: () => {
           this.warmed.delete(name);
         },
+        onpause: () => {
+          // Recover from spontaneous HTML5 background focus interruptions once foregrounded
+          if (this.started && !this.muted && !this.hiddenPaused && this.currentTrack === name && !this.fadeTimers.has(name)) {
+            this.scheduleRecover(180);
+          }
+        },
+        onend: () => {
+          // Guard against mobile WebViews that drop `<audio loop>` silently at track boundary
+          if (this.started && !this.muted && !this.hiddenPaused && this.currentTrack === name && !this.fadeTimers.has(name)) {
+            this.startTrack(name, 0, true);
+          }
+        },
       });
       this.tracks.set(name, howl);
     }
@@ -95,28 +109,33 @@ export class AudioEngine {
       const howl = new Howl({
         src: [`/audio/${name}.wav`],
         format: ['wav'],
-        // Decode short WAV SFX into Web Audio memory up-front so the very first jump/coin never stutters.
         preload: true,
         volume: spec.volume,
         onplayerror: () => {
-          if (Howler.ctx && Howler.ctx.state === 'suspended') {
-            void Howler.ctx.resume().catch(() => undefined);
-          }
+          this.resumeContext();
         },
       });
       this.sfx.set(name, howl);
     }
   }
 
-  /**
-   * Safe to call synchronously on every user gesture (`pointerdown`, `touchstart`, `keydown`).
-   * Fast O(1) no-op once unlocked and playing; automatically recovers from mobile autoplay locks
-   * or suspended AudioContext states.
-   */
-  unlock() {
-    if (Howler.ctx && Howler.ctx.state === 'suspended') {
+  private resumeContext() {
+    if (Howler.ctx && Howler.ctx.state !== 'running') {
       void Howler.ctx.resume().catch(() => undefined);
     }
+  }
+
+  private scheduleRecover(delayMs: number) {
+    if (this.resumeTimer !== undefined) window.clearTimeout(this.resumeTimer);
+    this.resumeTimer = window.setTimeout(() => {
+      this.resumeTimer = undefined;
+      this.recover();
+    }, delayMs);
+  }
+
+  /** Safe to call synchronously on every user gesture (`pointerdown`, `touchstart`, `keydown`). */
+  unlock() {
+    this.resumeContext();
 
     if (!this.sfxWarmed) {
       this.sfxWarmed = true;
@@ -132,12 +151,22 @@ export class AudioEngine {
       return;
     }
 
-    if (!this.muted && !this.hiddenPaused) {
-      const active = this.tracks.get(this.currentTrack);
-      if (this.playBlocked || (active && !active.playing())) {
-        this.playBlocked = false;
-        this.startTrack(this.currentTrack, 240, true);
-      }
+    this.recover();
+  }
+
+  /** Checks WebAudio + active HTML5 track health when returning to tab/window or on input. */
+  recover() {
+    this.resumeContext();
+    if (!this.started || this.muted || this.hiddenPaused) return;
+    const active = this.tracks.get(this.currentTrack);
+    if (!active) return;
+    const isActuallyPlaying = active.playing();
+    if (this.playBlocked || !isActuallyPlaying) {
+      this.playBlocked = false;
+      this.startTrack(this.currentTrack, 240, true);
+    } else {
+      const cur = typeof active.volume() === 'number' ? (active.volume() as number) : MUSIC_VOLUME;
+      if (cur < MUSIC_VOLUME - 0.04) active.volume(MUSIC_VOLUME);
     }
   }
 
@@ -146,9 +175,7 @@ export class AudioEngine {
     Howler.mute(this.muted);
     if (!this.muted) {
       this.started = true;
-      if (Howler.ctx && Howler.ctx.state === 'suspended') {
-        void Howler.ctx.resume().catch(() => undefined);
-      }
+      this.resumeContext();
       if (!this.sfxWarmed) {
         this.sfxWarmed = true;
         for (const name of EAGER_SFX) this.warmSfx(name);
@@ -164,6 +191,7 @@ export class AudioEngine {
   setMuted(muted: boolean) {
     this.muted = muted;
     Howler.mute(this.muted);
+    if (!this.muted && this.started && !this.hiddenPaused) this.recover();
   }
 
   isMuted() {
@@ -183,7 +211,7 @@ export class AudioEngine {
   setWorldTrack(worldIndex: number) {
     const next = TRACKS[Math.max(0, Math.min(worldIndex, TRACKS.length - 1))] ?? 'world-1';
     if (next === this.currentTrack) {
-      if (this.started && !this.muted && !this.hiddenPaused) this.ensureCurrentPlaying();
+      if (this.started && !this.muted && !this.hiddenPaused) this.recover();
       return;
     }
     const prev = this.currentTrack;
@@ -193,13 +221,11 @@ export class AudioEngine {
     if (!this.muted && !this.hiddenPaused) this.startTrack(next, CROSSFADE_MS, false);
   }
 
-  /** Plays an authentic NES WAV SFX with gentle per-sound cooldown throttling and zero silent drops. */
+  /** Plays an authentic NES WAV SFX with per-sound cooldown throttling and instant WebAudio decode recovery. */
   playSfx(name: SfxName) {
     if (this.muted || this.hiddenPaused) return;
     if (!this.started) this.unlock();
-    if (Howler.ctx && Howler.ctx.state === 'suspended') {
-      void Howler.ctx.resume().catch(() => undefined);
-    }
+    this.resumeContext();
 
     const spec = SFX_SPEC[name];
     const now = performance.now();
@@ -215,6 +241,7 @@ export class AudioEngine {
       howl.play();
       return;
     }
+    howl.off('load');
     howl.once('load', () => {
       if (!this.muted && !this.hiddenPaused) {
         howl.volume(spec.volume);
@@ -231,16 +258,20 @@ export class AudioEngine {
     const howl = this.tracks.get(this.currentTrack);
     if (!howl || !this.started) return;
     if (hidden) {
+      if (this.resumeTimer !== undefined) {
+        window.clearTimeout(this.resumeTimer);
+        this.resumeTimer = undefined;
+      }
       if (howl.playing()) howl.pause();
     } else if (!this.muted) {
-      if (Howler.ctx && Howler.ctx.state === 'suspended') {
-        void Howler.ctx.resume().catch(() => undefined);
-      }
-      this.ensureCurrentPlaying();
+      this.resumeContext();
+      this.recover();
+      this.scheduleRecover(220);
     }
   }
 
   destroy() {
+    if (this.resumeTimer !== undefined) window.clearTimeout(this.resumeTimer);
     for (const timer of this.fadeTimers.values()) window.clearTimeout(timer);
     for (const timer of this.volumeSettleTimers.values()) window.clearTimeout(timer);
     this.fadeTimers.clear();
@@ -272,6 +303,8 @@ export class AudioEngine {
   private fadeOutTrack(name: TrackName, durationMs: number) {
     const howl = this.tracks.get(name);
     if (!howl) return;
+    const gen = (this.trackGen.get(name) ?? 0) + 1;
+    this.trackGen.set(name, gen);
     this.clearTimers(name);
     howl.off('fade');
     if (!howl.playing()) return;
@@ -279,7 +312,7 @@ export class AudioEngine {
     howl.fade(fromVol, 0, durationMs);
     const timer = window.setTimeout(() => {
       this.fadeTimers.delete(name);
-      if (this.currentTrack !== name) {
+      if (this.currentTrack !== name && this.trackGen.get(name) === gen) {
         howl.stop();
         howl.volume(MUSIC_VOLUME);
       }
@@ -288,17 +321,20 @@ export class AudioEngine {
   }
 
   /**
-   * Starts a track synchronously inside the user gesture when `direct = true` so iOS Safari /
-   * Android Chrome never reject HTML5 audio playback, then ramps smoothly to `MUSIC_VOLUME`.
+   * Starts a track synchronously inside user gestures when `direct = true` so iOS Safari / Android Chrome
+   * honor playback immediately, with generation-checked ramping & stale-callback guards.
    */
   private startTrack(name: TrackName, fadeInMs: number, direct: boolean) {
     const howl = this.tracks.get(name);
     if (!howl || this.muted || this.hiddenPaused) return;
+    const gen = (this.trackGen.get(name) ?? 0) + 1;
+    this.trackGen.set(name, gen);
     this.clearTimers(name);
     howl.off('fade');
+    howl.off('load');
+    howl.off('play');
     this.warmed.add(name);
 
-    // Stop any other tracks that may still be lingering from rapid transitions
     for (const [otherName, otherHowl] of this.tracks) {
       if (otherName !== name && !this.fadeTimers.has(otherName) && otherHowl.playing()) {
         otherHowl.stop();
@@ -307,15 +343,14 @@ export class AudioEngine {
     }
 
     const rampVolume = () => {
-      if (this.currentTrack !== name || this.hiddenPaused || this.muted) return;
+      if (this.currentTrack !== name || this.trackGen.get(name) !== gen || this.hiddenPaused || this.muted) return;
       const startVol = fadeInMs > 0 ? 0.02 : MUSIC_VOLUME;
       if (fadeInMs > 0) {
         howl.volume(startVol);
         howl.fade(startVol, MUSIC_VOLUME, fadeInMs);
-        // Safety settle: guarantees track never gets stuck below MUSIC_VOLUME if a browser drops a fade tick
         const settle = window.setTimeout(() => {
           this.volumeSettleTimers.delete(name);
-          if (this.currentTrack === name && !this.muted && !this.hiddenPaused && howl.playing()) {
+          if (this.currentTrack === name && this.trackGen.get(name) === gen && !this.muted && !this.hiddenPaused && howl.playing()) {
             howl.volume(MUSIC_VOLUME);
           }
         }, fadeInMs + 90);
@@ -327,15 +362,11 @@ export class AudioEngine {
 
     if (howl.playing()) {
       const cur = typeof howl.volume() === 'number' ? (howl.volume() as number) : MUSIC_VOLUME;
-      if (cur < MUSIC_VOLUME - 0.02) {
-        howl.fade(Math.max(0.02, cur), MUSIC_VOLUME, fadeInMs);
-      } else {
-        howl.volume(MUSIC_VOLUME);
-      }
+      if (cur < MUSIC_VOLUME - 0.02) howl.fade(Math.max(0.02, cur), MUSIC_VOLUME, fadeInMs);
+      else howl.volume(MUSIC_VOLUME);
       return;
     }
 
-    // Calling play() synchronously preserves the mobile user gesture token even when state is 'unloaded'
     if (direct || howl.state() === 'loaded') {
       howl.volume(fadeInMs > 0 ? 0.02 : MUSIC_VOLUME);
       howl.once('play', rampVolume);
@@ -344,7 +375,7 @@ export class AudioEngine {
     }
 
     howl.once('load', () => {
-      if (this.currentTrack !== name || this.hiddenPaused || this.muted) return;
+      if (this.currentTrack !== name || this.trackGen.get(name) !== gen || this.hiddenPaused || this.muted) return;
       if (!howl.playing()) {
         howl.volume(fadeInMs > 0 ? 0.02 : MUSIC_VOLUME);
         howl.once('play', rampVolume);
@@ -352,17 +383,6 @@ export class AudioEngine {
       }
     });
     if (howl.state() === 'unloaded') howl.load();
-  }
-
-  private ensureCurrentPlaying() {
-    const howl = this.tracks.get(this.currentTrack);
-    if (!howl || this.muted || this.hiddenPaused) return;
-    if (!howl.playing()) {
-      this.startTrack(this.currentTrack, 240, true);
-    } else {
-      const cur = typeof howl.volume() === 'number' ? (howl.volume() as number) : MUSIC_VOLUME;
-      if (cur < MUSIC_VOLUME - 0.04) howl.volume(MUSIC_VOLUME);
-    }
   }
 }
 

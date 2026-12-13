@@ -292,4 +292,5 @@ export function drawChest(ctx: Ctx, x: number, y: number, width: number, height:
   ctx.restore();
 }
 
-export function clearSpriteCache() { cache.clear(); }
+function clearSpriteCache() { cache.clear(); }
+void clearSpriteCache;

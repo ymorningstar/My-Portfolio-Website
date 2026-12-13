@@ -6,16 +6,15 @@ import { getTranslation } from './data/i18n';
 import { audio } from './engine/audio';
 import OpeningOverlay from './components/OpeningOverlay';
 import Hud from './components/Hud';
-import FinaleOverlay from './components/FinaleOverlay';
 import WorldToast from './components/WorldToast';
 import SecretToast, { type SecretId, type SecretToastItem, type ToastKind } from './components/SecretToast';
-import { loadCoreAssets, loadLivingAssets } from './engine/assetLoader';
+import { loadCoreAssets, loadLivingForWorld } from './engine/assetLoader';
 import Icon from './components/Icon';
 import './index.css';
 import './components/overlays.css';
-import './components/contact.css';
 
-// Lazy-load the 2500-Elo Chess Easter Egg (chess.js + react-chessboard) to keep the initial bundle ultra-lean
+// Lazy-load heavy/late overlays so Frame-1 JS & CSS stay razor-lean for Mobile PageSpeed
+const FinaleOverlay = lazy(() => import('./components/FinaleOverlay'));
 const ChessEasterEgg = lazy(() => import('./components/ChessEasterEgg'));
 
 const LOCALE_KEY = 'ym_locale';
@@ -28,6 +27,8 @@ const KONAMI: readonly string[] = [
 
 function readStoredLocale(): Locale {
   try {
+    const param = new URLSearchParams(window.location.search).get('lang');
+    if (param === 'ar' || param === 'en') return param;
     return localStorage.getItem(LOCALE_KEY) === 'ar' ? 'ar' : 'en';
   } catch {
     return 'en';
@@ -100,13 +101,17 @@ function App() {
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([loadCoreAssets(), loadLivingAssets(), document.fonts.ready]).then(() => {
+    Promise.all([loadCoreAssets(), loadLivingForWorld('origin'), document.fonts.ready]).then(() => {
       if (mounted) setBoot('ready');
     }).catch(() => {
       if (mounted) setBoot('error');
     });
     return () => { mounted = false; };
   }, []);
+
+  useEffect(() => {
+    if (world >= 3) void import('./components/FinaleOverlay');
+  }, [world]);
 
   useEffect(() => {
     if (boot !== 'ready') return;
@@ -209,6 +214,7 @@ function App() {
           locale={locale}
           muted={muted}
           coins={coins}
+          world={world}
           started={journeyStarted}
           progressBarRef={progressBarRef}
           onLocale={setLocale}
@@ -225,7 +231,9 @@ function App() {
         <SecretToast item={activeToast} locale={locale} />
       )}
       {boot === 'ready' && (
-        <FinaleOverlay key={runId} anchorRef={finaleAnchorRef} locale={locale} onReplay={replay} />
+        <Suspense fallback={null}>
+          <FinaleOverlay key={runId} anchorRef={finaleAnchorRef} locale={locale} onReplay={replay} />
+        </Suspense>
       )}
       {active?.type === 'chess' && (
         <Suspense fallback={null}>

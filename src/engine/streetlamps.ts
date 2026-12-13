@@ -51,9 +51,10 @@ export function drawStreetlamps(ctx: Ctx, level: WorldLevel, cameraX: number, wi
   const first = Math.floor((cameraX - s.offset - 120) / s.spacing);
   const last = Math.ceil((cameraX + width - s.offset + 120) / s.spacing);
 
+  const maxWorldX = level.id === 'beyond' ? Math.min(level.width - 360, 6960) : level.width - 360;
   for (let i = first; i <= last; i++) {
     const worldX = i * s.spacing + s.offset;
-    if (worldX < 280 || worldX > level.width - 360) continue;
+    if (worldX < 280 || worldX > maxWorldX) continue;
     const x = worldX - cameraX;
     if (!visible(x, 40, width, 120)) continue;
     const topY = base - s.height;

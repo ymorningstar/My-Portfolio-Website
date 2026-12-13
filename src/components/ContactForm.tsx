@@ -5,6 +5,7 @@ import { getTranslation } from '../data/i18n';
 import type { Locale } from '../data/types';
 import { audio } from '../engine/audio';
 import Icon from './Icon';
+import './contact.css';
 
 interface Props { locale: Locale; compact?: boolean }
 type Status = 'idle' | 'sending' | 'sent' | 'error';
@@ -135,6 +136,8 @@ export default function ContactForm({ locale, compact = false }: Props) {
     }
     setStatus('sending');
     setNotice('');
+    const controller = new AbortController();
+    const abortTimer = window.setTimeout(() => controller.abort(), 18000);
     try {
       const payload: Record<string, string> = {
         name: fields.name.trim(),
@@ -153,6 +156,7 @@ export default function ContactForm({ locale, compact = false }: Props) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error('Contact request failed');
       setStatus('sent');
@@ -166,6 +170,8 @@ export default function ContactForm({ locale, compact = false }: Props) {
         setCaptchaPhase('idle');
       }
       audio.playSfx('bump');
+    } finally {
+      window.clearTimeout(abortTimer);
     }
   };
 
@@ -259,9 +265,10 @@ export default function ContactForm({ locale, compact = false }: Props) {
             )}
             {fieldError('captcha')}
           </div>
-          <label className="contact-honey" aria-hidden="true">
+          <label className="contact-honey" htmlFor={`${id}-honey`} aria-hidden="true">
             <span>Leave this field empty</span>
             <input
+              id={`${id}-honey`}
               value={fields._honey}
               onChange={(event) => setField('_honey', event.target.value)}
               tabIndex={-1}

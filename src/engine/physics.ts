@@ -32,7 +32,7 @@ export interface PhysicsCallbacks {
 const WIDTH = 32;
 const HEIGHT = 48;
 /** One fixed simulation step: 120 Hz, independent of display refresh rate. */
-export const FIXED_DT = 1 / 120;
+const FIXED_DT = 1 / 120;
 const SPEED = 235;
 const ACCEL = SPEED / 0.16; // ~160 ms from standstill to full run.
 const DECEL = SPEED / 0.12; // ~120 ms from full run to a dead stop, no ice.
@@ -138,7 +138,8 @@ export class PhysicsEngine {
     this.placeAtSpawn();
     if (typeof x === 'number' && Number.isFinite(x)) {
       const level = levels[this.index];
-      this.player.x = clamp(x, 0, level.width - WIDTH);
+      const maxWalkX = level.id === 'beyond' ? Math.min(level.width - WIDTH, 6950) : level.width - WIDTH;
+      this.player.x = clamp(x, 0, maxWalkX);
       this.player.y = level.groundY - HEIGHT;
       this.player.grounded = true;
       this.snapInterpolation();
@@ -218,7 +219,8 @@ export class PhysicsEngine {
     if (this.jumpBuffer > 0 && (p.grounded || this.coyote > 0)) this.startJump();
     else if (p.grounded && direction && this.shouldAutoJump(level, direction, solids)) this.startJump();
     const previous = { x: p.x, y: p.y, bottom: p.y + HEIGHT };
-    p.x = clamp(p.x + p.vx * dt, 0, level.width - WIDTH);
+    const maxWalkX = level.id === 'beyond' ? Math.min(level.width - WIDTH, 6950) : level.width - WIDTH;
+    p.x = clamp(p.x + p.vx * dt, 0, maxWalkX);
     const sweptLeft = Math.min(previous.x, p.x);
     const sweptRight = Math.max(previous.x, p.x) + WIDTH;
     for (const solid of solids) {

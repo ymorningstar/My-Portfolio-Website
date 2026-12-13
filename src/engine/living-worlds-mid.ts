@@ -173,9 +173,9 @@ export function drawEngineLivingProps(
   }
 
   // Holographic Neural Brain Pedestal (pulses brighter cyan on proximity)
-  const brainX = 1320 - cameraX;
+  const brainX = 1415 - cameraX;
   if (onScreen(brainX - 70, 140, width)) {
-    const prox = clamp01(1 - Math.abs(playerX - 1320) / 280);
+    const prox = clamp01(1 - Math.abs(playerX - 1415) / 280);
     const halo = ctx.createRadialGradient(brainX, gY - 102, 6, brainX, gY - 102, 58 + prox * 24);
     halo.addColorStop(0, `rgba(94, 234, 212, ${0.22 + prox * 0.34})`);
     halo.addColorStop(1, 'rgba(94, 234, 212, 0)');
@@ -185,7 +185,7 @@ export function drawEngineLivingProps(
   }
 
   // Satellite dish transmitting expanding cyan pixel radio arcs diagonally into the night sky
-  const dishX = 2800 - cameraX;
+  const dishX = 3755 - cameraX;
   if (onScreen(dishX - 80, 180, width)) {
     helpers.drawGrounded(ctx, dish, dishX, gY + 1, 134);
     for (let r = 0; r < 3; r++) {
@@ -275,7 +275,7 @@ export function drawUndergroundLivingProps(
   }
 
   // 2. Industrial steam pipe valve
-  const valveX = 1340 - cameraX;
+  const valveX = 1410 - cameraX;
   if (onScreen(valveX - 70, 140, width)) helpers.drawGrounded(ctx, steamValve, valveX, gY + 1, 114);
 
   // 3. Stacked hacker CRT desk with flickering matrix-green screen glow

@@ -3,6 +3,7 @@ import { exhibits } from '../data/exhibits';
 import type { Landmark, WorldLevel } from '../data/levels';
 import type { Locale } from '../data/types';
 import { getTranslation } from '../data/i18n';
+import { drawLinuxPedestals } from './linux-pedestals';
 
 type Ctx = CanvasRenderingContext2D;
 type Lang = 'en' | 'ar';
@@ -296,67 +297,6 @@ function drawCrtSign(ctx: Ctx, exhibit: Exhibit, screenX: number, groundY: numbe
   box(ctx, '#0B1410', W / 2 - 44, -18, 16, 18);
   if (Math.sin(time * 5.5) > 0) box(ctx, theme.beacon, W / 2 - 24, -120, 4, 4);
   ctx.restore();
-}
-
-/** World 1-3: Five Linux medallions on their OWN separate grounded stone pedestals BESIDE CRT 3. */
-function drawLinuxPedestals(ctx: Ctx, startWorldX: number, cameraX: number, groundY: number, width: number, time: number, playerX: number) {
-  const medals: readonly [string, string, string][] = [
-    ['FEDORA', 'F', '#4E94E4'],
-    ['KALI', 'K', '#58C4B6'],
-    ['UBUNTU', 'U', '#F09A4A'],
-    ['PARROT', 'P', '#5AC8E0'],
-    ['RHEL', 'R', '#E85D5D'],
-  ];
-  const spacing = 90;
-  const totalW = spacing * medals.length;
-  if (!onScreen(startWorldX - cameraX - 30, totalW + 60, width, 80)) return;
-  medals.forEach(([name, letter, color], i) => {
-    const worldX = startWorldX + i * spacing;
-    const cx = worldX - cameraX;
-    if (!onScreen(cx - 40, 80, width, 60)) return;
-    const wake = wakeOf(playerX, worldX, 220);
-    const pulse = 0.65 + 0.35 * Math.sin(time * 2.4 + i * 1.2);
-    const bob = Math.round(Math.sin(time * 2.2 + i) * 2) - Math.round(wake * 3);
-
-    ctx.save();
-    ctx.translate(Math.round(cx), groundY);
-    // Grounded stepped stone pedestal
-    box(ctx, 'rgba(0, 0, 0, 0.34)', -26, -6, 56, 6);
-    box(ctx, '#182420', -26, -12, 52, 12);
-    box(ctx, '#31443C', -24, -12, 48, 3);
-    box(ctx, '#1F2E28', -20, -68, 40, 56);
-    box(ctx, '#3B5147', -18, -66, 6, 52);
-    box(ctx, '#141E1A', 10, -66, 8, 52);
-    // Pedestal capital & stone ledge
-    box(ctx, '#263830', -24, -76, 48, 8);
-    box(ctx, '#587266', -24, -76, 48, 2);
-    // Distro name engraved on pedestal front
-    ctx.direction = 'ltr';
-    ctx.font = '5px "Press Start 2P", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#0A120E';
-    ctx.fillText(name, 1, -40);
-    ctx.fillStyle = wake > 0.2 ? '#EAFEF3' : '#9FD8BE';
-    ctx.fillText(name, 0, -41);
-    // Floating glowing medallion crest above the stone pedestal (clear of Youssif)
-    const my = -124 + bob;
-    const halo = ctx.createRadialGradient(0, my + 20, 4, 0, my + 20, 34);
-    halo.addColorStop(0, `${color}${wake > 0.2 ? '66' : '38'}`);
-    halo.addColorStop(1, `${color}00`);
-    ctx.fillStyle = halo;
-    ctx.fillRect(-34, my - 14, 68, 68);
-
-    box(ctx, '#0A1210', -20, my, 40, 40);
-    box(ctx, color, -18, my + 2, 36, 36);
-    box(ctx, '#08120E', -13, my + 7, 26, 26);
-    ctx.globalAlpha = 0.78 + 0.22 * pulse;
-    ctx.font = '12px "Press Start 2P", monospace';
-    ctx.fillStyle = color;
-    ctx.fillText(letter, 0, my + 21);
-    ctx.globalAlpha = 1;
-    ctx.restore();
-  });
 }
 
 /** World 1-4: grounded Arcade Showcase cabinet with interactive crown lamp & project screen. */

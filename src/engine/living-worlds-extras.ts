@@ -299,18 +299,49 @@ function animateProp(ctx: Ctx, z: PropZone, img: HTMLCanvasElement, cx: number, 
     case 'x-clock': {
       blit(ctx, img, cx, bottom, h);
       const w = (img.width / img.height) * h;
-      const faceX = cx - w * 0.02, faceY = bottom - h * 0.78, faceR = h * 0.13;
-      ctx.strokeStyle = 'rgba(30, 24, 16, 0.75)';
+      const faceX = cx - w * 0.015, faceY = bottom - h * 0.775, faceR = h * 0.115;
+      // Cover the static painted 10:10 dial center cleanly so real visitor hands stand alone
+      ctx.save();
+      ctx.fillStyle = '#F6EAC8';
+      ctx.beginPath();
+      ctx.arc(faceX, faceY, faceR * 0.88, 0, TAU);
+      ctx.fill();
+      // 12 / 3 / 6 / 9 crisp brass hour pips
+      ctx.fillStyle = '#5C4426';
+      ctx.fillRect(Math.round(faceX - 1), Math.round(faceY - faceR * 0.82), 2, 2);
+      ctx.fillRect(Math.round(faceX + faceR * 0.68), Math.round(faceY - 1), 2, 2);
+      ctx.fillRect(Math.round(faceX - 1), Math.round(faceY + faceR * 0.68), 2, 2);
+      ctx.fillRect(Math.round(faceX - faceR * 0.82), Math.round(faceY - 1), 2, 2);
+      const now = new Date();
+      const secs = now.getSeconds() + now.getMilliseconds() / 1000;
+      const mins = now.getMinutes() + secs / 60;
+      const hrs = (now.getHours() % 12) + mins / 60;
+      const secAngle = (secs / 60) * TAU - Math.PI / 2;
+      const minAngle = (mins / 60) * TAU - Math.PI / 2;
+      const hourAngle = (hrs / 12) * TAU - Math.PI / 2;
+      // Hour hand
+      ctx.strokeStyle = '#1E1810';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(faceX, faceY);
+      ctx.lineTo(faceX + Math.cos(hourAngle) * faceR * 0.5, faceY + Math.sin(hourAngle) * faceR * 0.5);
+      ctx.stroke();
+      // Minute hand
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(faceX, faceY);
-      ctx.lineTo(faceX + Math.cos(time * 0.8) * faceR * 0.7, faceY + Math.sin(time * 0.8) * faceR * 0.7);
+      ctx.lineTo(faceX + Math.cos(minAngle) * faceR * 0.72, faceY + Math.sin(minAngle) * faceR * 0.72);
       ctx.stroke();
-      const hourAngle = time * 0.066;
+      // Ticking crimson second hand + brass pin
+      ctx.strokeStyle = '#C93434';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(faceX, faceY);
-      ctx.lineTo(faceX + Math.cos(hourAngle) * faceR * 0.45, faceY + Math.sin(hourAngle) * faceR * 0.45);
+      ctx.lineTo(faceX + Math.cos(secAngle) * faceR * 0.78, faceY + Math.sin(secAngle) * faceR * 0.78);
       ctx.stroke();
+      ctx.fillStyle = '#3A2814';
+      ctx.fillRect(Math.round(faceX - 1.5), Math.round(faceY - 1.5), 3, 3);
+      ctx.restore();
       break;
     }
     case 'x-mailbox': {

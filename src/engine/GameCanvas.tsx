@@ -8,12 +8,13 @@ import type { SecretId } from '../components/SecretToast';
 import { audio } from './audio';
 import { drawBiome } from './biomes';
 import { FINALE_PLAZA_X } from './biome-details';
+import { bindCanvasInteractions, syncFinaleAnchor } from './canvas-pointer';
 import { PixelConfettiSystem } from './confetti';
-import { loadCarAssets, loadWorldExtras, type ExtraWorldId } from './assetLoader';
+import { loadCarAssets, loadLivingForWorld, loadWorldExtras, type ExtraWorldId } from './assetLoader';
 import { createPhysicsEngine } from './physics';
 import { drawBlock, drawCharacter, drawCoin } from './sprites';
 import { drawWorldEffects } from './world-effects';
-import { chestHitAt, crtHitAt, drawFloaters, drawParticles, interactionAt, raycastGroundY, type Floater, type GameInteraction, type Spark } from './effects-render';
+import { drawFloaters, drawParticles, raycastGroundY, type Floater, type GameInteraction, type Spark } from './effects-render';
 import { LivingWorldController } from './living-worlds';
 
 export type { GameInteraction };
@@ -40,7 +41,6 @@ export interface GameCanvasHandle {
   setPaused: (paused: boolean) => void;
 }
 interface Camera { x: number; zoom: number; viewWidth: number }
-interface Press { id: number; x: number; y: number; wx: number; wy: number; at: number; kind: 'chess' | 'chest' | 'living' | 'crt'; interaction?: GameInteraction }
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const WORLD_SCALE = 240 / 640;
 const EXTRA_WORLD_ORDER: readonly ExtraWorldId[] = ['origin', 'engine-room', 'underground', 'showcase', 'beyond'];
@@ -102,7 +102,6 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     let last = performance.now();
     let cameraX = 0; let cameraVelocity = 0; let lookAhead = 0;
     let elapsed = 0;
-    let press: Press | null = null;
     let particles: Spark[] = [];
     let floaters: Floater[] = [];
     let previousWorld = 0;
@@ -176,7 +175,9 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         lookAhead = 0;
         audio.setWorldTrack(index);
         if (index === 4) void loadCarAssets();
-        void loadWorldExtras(EXTRA_WORLD_ORDER[index] ?? 'origin');
+        const wid = EXTRA_WORLD_ORDER[index] ?? 'origin';
+        void loadLivingForWorld(wid);
+        void loadWorldExtras(wid);
         cbRef.current.onWorldChange?.(index);
       },
       onFinale: () => {
@@ -186,7 +187,9 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     });
     engineRef.current = engine;
     engine.setPaused(paused);
-    void loadWorldExtras(EXTRA_WORLD_ORDER[engine.getState().currentBiomeIndex] ?? 'origin');
+    const initialWorldId = EXTRA_WORLD_ORDER[engine.getState().currentBiomeIndex] ?? 'origin';
+    void loadLivingForWorld(initialWorldId);
+    if (initialWorldId !== 'origin') void loadWorldExtras(initialWorldId);
     const living = new LivingWorldController({
       onSfx: (name) => audio.playSfx(name),
       onDizzy: (duration) => engine.triggerDizzy(duration),
@@ -202,13 +205,15 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       journeyFlagRef.current = targetIndex > 0 || (typeof paramX === 'number' && paramX > 120);
       if (journeyFlagRef.current) cbRef.current.onJourneyStart?.();
       cameraWarpRef.current = true;
+      const wid = EXTRA_WORLD_ORDER[targetIndex] ?? 'origin';
+      void loadLivingForWorld(wid);
+      void loadWorldExtras(wid);
       if (targetIndex === 4) void loadCarAssets();
     }
 
-    const resize = () => {
-      const bounds = frame.getBoundingClientRect();
-      width = Math.max(1, bounds.width);
-      height = Math.max(1, bounds.height);
+    const applySize = (nextW: number, nextH: number) => {
+      width = Math.max(1, nextW);
+      height = Math.max(1, nextH);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -219,9 +224,12 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       camera.viewWidth = width / (zoom * WORLD_SCALE);
       ctx.imageSmoothingEnabled = false;
     };
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect) applySize(rect.width, rect.height);
+    });
     observer.observe(frame);
-    resize();
+    applySize(frame.clientWidth || window.innerWidth, frame.clientHeight || window.innerHeight);
     const unbind = engine.bindControls(canvas);
     const keyUnlock = () => audio.unlock();
     window.addEventListener('keydown', keyUnlock, { once: true });
@@ -232,107 +240,28 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       engine.setPaused(hiddenPaused || paused);
       last = performance.now();
     };
+    const onResumeAudio = () => {
+      if (!document.hidden) audio.recover();
+    };
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pageshow', onResumeAudio);
+    window.addEventListener('focus', onResumeAudio);
 
-    const crtTapTimes: number[] = [];
-    const point = (event: PointerEvent) => {
-      const bounds = canvas.getBoundingClientRect();
-      return { x: cameraX + (event.clientX - bounds.left) / (zoom * WORLD_SCALE), y: (event.clientY - bounds.top) / (zoom * WORLD_SCALE) };
-    };
-    const claimTap = (event: PointerEvent, next: Press) => {
-      press = next;
-      engine.setDirection(0);
-      try { frame.setPointerCapture(event.pointerId); } catch { /* ignore synthetic pointer */ }
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    const pointerDown = (event: PointerEvent) => {
-      audio.unlock();
-      if ((event.pointerType === 'mouse' && event.button !== 0) || engine.getState().paused) return;
-      if (event.target instanceof Element && event.target.closest('button, a, input, textarea, select')) return;
-      const snapshot = engine.getState();
-      const lvl = levels[snapshot.currentBiomeIndex];
-      const p = point(event);
-      if (!chestOpened && chestHitAt(snapshot, p.x, p.y)) {
-        claimTap(event, { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'chest' });
-        return;
-      }
-      const interaction = interactionAt(snapshot, p.x, p.y);
-      if (interaction) {
-        claimTap(event, { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'chess', interaction });
-        return;
-      }
-      if (living.isHoverInteractive(lvl, p.x, p.y, snapshot.player.x + snapshot.player.width / 2, snapshot.player.y + snapshot.player.height, snapshot.isPlayingViolin)) {
-        claimTap(event, { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'living' });
-        return;
-      }
-      // Passive CRT 3-tap tracker: never blocks walk-holds on mobile, only counts quick taps on release!
-      if (crtHitAt(snapshot, p.x, p.y)) {
-        press = { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'crt' };
-      }
-    };
-    const pointerUp = (event: PointerEvent) => {
-      if (!press || press.id !== event.pointerId) return;
-      const current = press;
-      press = null;
-      const isPassiveCrt = current.kind === 'crt';
-      if (!isPassiveCrt) {
-        try { if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId); } catch { /* ignore */ }
-      }
-      const distance = Math.hypot(event.clientX - current.x, event.clientY - current.y);
-      const dur = performance.now() - current.at;
-      if (isPassiveCrt) {
-        if (distance <= 28 && dur < 320) {
-          const now = performance.now();
-          crtTapTimes.push(now);
-          while (crtTapTimes.length && now - crtTapTimes[0] > 2400) crtTapTimes.shift();
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * Math.PI * 2;
-            particles.push({ x: current.wx, y: current.wy, vx: Math.cos(a) * 42, vy: Math.sin(a) * 42, born: elapsed, color: '#34D399', life: 0.45 });
-          }
-          if (crtTapTimes.length >= 3) {
-            crtTapTimes.length = 0;
-            cbRef.current.onToggleCrt?.();
-          } else {
-            audio.playSfx('kick');
-          }
-        }
-        return;
-      }
-      if (distance <= 36 && dur < 720) {
-        if (current.kind === 'chest') {
-          const chest = levels[2]?.landmarks.find((item) => item.kind === 'chest');
-          if (chest) openChest(chest.x, chest.y, chest.width);
-        } else if (current.kind === 'living') {
-          const snap = engine.getState();
-          const hit = living.tryInteract(levels[snap.currentBiomeIndex], current.wx, current.wy, snap.player.x + snap.player.width / 2, snap.player.y + snap.player.height, snap.isPlayingViolin, elapsed, localeRef.current);
-          if (hit === 'cat') cbRef.current.onSecret?.('cat');
-        } else if (current.interaction) {
-          cbRef.current.onInteraction?.(current.interaction);
-        }
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    const pointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return;
-      const snapshot = engine.getState();
-      const lvl = levels[snapshot.currentBiomeIndex];
-      const p = point(event);
-      const clickable = Boolean(
-        interactionAt(snapshot, p.x, p.y)
-        || (!chestOpened && chestHitAt(snapshot, p.x, p.y))
-        || crtHitAt(snapshot, p.x, p.y)
-        || living.isHoverInteractive(lvl, p.x, p.y, snapshot.player.x + snapshot.player.width / 2, snapshot.player.y + snapshot.player.height, snapshot.isPlayingViolin),
-      );
-      canvas.style.cursor = clickable ? 'pointer' : '';
-    };
-    const cancel = () => { press = null; };
-    frame.addEventListener('pointerdown', pointerDown, true);
-    frame.addEventListener('pointermove', pointerMove);
-    frame.addEventListener('pointerup', pointerUp, true);
-    frame.addEventListener('pointercancel', cancel, true);
-    frame.addEventListener('lostpointercapture', cancel);
+    const unbindPointer = bindCanvasInteractions({
+      frame,
+      canvas,
+      engine,
+      living,
+      getCamera: () => ({ x: cameraX, zoom }),
+      getElapsed: () => elapsed,
+      getLocale: () => localeRef.current,
+      isChestOpened: () => chestOpened,
+      onOpenChest: openChest,
+      onEmitParticle: (spark) => particles.push(spark),
+      onSecret: (s) => cbRef.current.onSecret?.(s),
+      onInteraction: (i) => cbRef.current.onInteraction?.(i),
+      onToggleCrt: () => cbRef.current.onToggleCrt?.(),
+    });
 
     const draw = (now: number) => {
       if (hiddenPaused) {
@@ -349,8 +278,16 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       const t = getTranslation(localeRef.current);
       if (!journeyFlagRef.current && state.player.x > level.spawn.x + 4) { journeyFlagRef.current = true; cbRef.current.onJourneyStart?.(); }
 
-      // Lazily warm next world's custom-looped MP3 soundtrack once Youssif passes 55% of current world
+      // Progressive lazy warmup for current extras, next world sprites & soundtrack
       const playerCenterX = state.player.x + state.player.width / 2;
+      if (playerCenterX >= 1000) void loadWorldExtras(EXTRA_WORLD_ORDER[state.currentBiomeIndex] ?? 'origin');
+      if (playerCenterX >= level.width * 0.45 && state.currentBiomeIndex + 1 < levels.length) {
+        const nextIdx = state.currentBiomeIndex + 1;
+        const nextWid = EXTRA_WORLD_ORDER[nextIdx] ?? 'origin';
+        void loadLivingForWorld(nextWid);
+        void loadWorldExtras(nextWid);
+        if (nextIdx === 4) void loadCarAssets();
+      }
       if (playerCenterX >= level.width * 0.55 && state.currentBiomeIndex + 1 < levels.length) {
         audio.warmWorldTrack(state.currentBiomeIndex + 1);
       }
@@ -422,23 +359,25 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         }
       }
 
-      // Critically damped camera follow with soft directional look-ahead.
-      // Center slightly closer to mid-screen on narrow mobile viewports so signs never clip left.
-      lookAhead += (state.direction * 46 - lookAhead) * (1 - Math.exp(-dt * 3.2));
+      // Critically damped camera follow with centered Final Castle Plaza framing on desktop & mobile.
+      const plazaCentered = state.worldId === 'beyond' && state.flagpole.finished && playerCenterX >= 6560;
+      lookAhead += ((plazaCentered ? 0 : state.direction * 46) - lookAhead) * (1 - Math.exp(-dt * 3.2));
       const anchor = camera.viewWidth < 420 ? 0.48 : 0.36;
       const cameraLimit = Math.max(0, level.width - camera.viewWidth);
+      const desiredTarget = plazaCentered
+        ? FINALE_PLAZA_X - camera.viewWidth * 0.5
+        : state.player.x + 16 + lookAhead - camera.viewWidth * anchor;
       if (cameraWarpRef.current) {
-        cameraX = clamp(state.player.x + 16 - camera.viewWidth * anchor, 0, cameraLimit);
+        cameraX = clamp(desiredTarget, 0, cameraLimit);
         cameraVelocity = 0;
         lookAhead = 0;
         cameraWarpRef.current = false;
       }
-      const target = clamp(state.player.x + 16 + lookAhead - camera.viewWidth * anchor, 0, cameraLimit);
+      const target = clamp(desiredTarget, 0, cameraLimit);
       const omega = 9;
       cameraVelocity += (-2 * omega * cameraVelocity - omega * omega * (cameraX - target)) * dt;
       cameraX += cameraVelocity * dt;
-      const limit = Math.max(0, level.width - camera.viewWidth);
-      if (cameraX < 0 || cameraX > limit) { cameraX = clamp(cameraX, 0, limit); cameraVelocity = 0; }
+      if (cameraX < 0 || cameraX > cameraLimit) { cameraX = clamp(cameraX, 0, cameraLimit); cameraVelocity = 0; }
       camera.x = cameraX;
 
       // World 1-4 Gate Button mounted cleanly on the top marquee bezel/crown well above Youssif's head
@@ -481,27 +420,8 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         progressBar.style.transform = `scaleX(${overall.toFixed(4)})`;
       }
 
-      // World-anchored Sky-Integrated Finale Contact Form at Final Castle Plaza (moves with world camera!)
-      const finaleAnchor = finaleAnchorPropRef.current?.current;
-      if (finaleAnchor) {
-        if (state.worldId === 'beyond') {
-          const rawPlazaX = (FINALE_PLAZA_X - cameraX) * zoom * WORLD_SCALE;
-          const plazaScreenX = Math.max(width * 0.5, rawPlazaX);
-          const visible = rawPlazaX > -320 && plazaScreenX < width + 320;
-          const distFade = clamp(1 - Math.max(0, Math.abs(plazaScreenX - width * 0.5) - width * 0.36) / 260, 0, 1);
-          const isShown = visible && distFade > 0.02;
-          finaleAnchor.style.transform = `translate3d(${Math.round(plazaScreenX)}px, 0, 0) translateX(-50%)`;
-          finaleAnchor.style.opacity = visible ? distFade.toFixed(3) : '0';
-          finaleAnchor.style.visibility = isShown ? 'visible' : 'hidden';
-          finaleAnchor.inert = !isShown;
-          finaleAnchor.setAttribute('aria-hidden', String(!isShown));
-        } else {
-          finaleAnchor.style.opacity = '0';
-          finaleAnchor.style.visibility = 'hidden';
-          finaleAnchor.inert = true;
-          finaleAnchor.setAttribute('aria-hidden', 'true');
-        }
-      }
+      // World-anchored Sky-Integrated Finale Contact Form at Final Castle Plaza (moves smoothly with world camera!)
+      syncFinaleAnchor(finaleAnchorPropRef.current?.current, state.worldId, cameraX, width, zoom);
 
       const dpr = canvas.width / width;
       ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
@@ -542,14 +462,43 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       }
       if (wasGrounded && !state.player.grounded && state.player.vy < 0) squash = 1.045;
       squash += (1 - squash) * (1 - Math.exp(-dt * 15));
-      const speedRatio = Math.abs(state.player.vx) / 235;
-      if (state.player.grounded && speedRatio > 0.25) {
-        stepTimer += dt * (0.7 + speedRatio * 1.3);
-        if (stepTimer > 0.24) {
+      // Expressive speed-dust & velocity trails behind running Youssif (ramps up with speed, fades out when slowing/stopping).
+      const speedRatio = Math.min(1, Math.abs(state.player.vx) / 235);
+      if (state.player.grounded && speedRatio > 0.16) {
+        stepTimer += dt;
+        const interval = 0.21 - speedRatio * 0.145;
+        if (stepTimer >= interval) {
           stepTimer = 0;
-          particles.push({ x: state.player.x + 16 - state.player.facing * 12, y: state.player.y + state.player.height - 2, vx: -state.player.facing * 20, vy: -14, born: elapsed, color: '#E4DECF', life: 0.28 });
+          const dir = state.player.vx !== 0 ? Math.sign(state.player.vx) : state.player.facing;
+          particles.push({
+            x: state.player.x + 16 - dir * 13,
+            y: state.player.y + state.player.height - 2,
+            vx: -dir * (26 + speedRatio * 48),
+            vy: -14 - speedRatio * 18,
+            born: elapsed,
+            color: speedRatio > 0.65 ? '#FFF3D6' : '#E4DECF',
+            life: 0.22 + speedRatio * 0.22,
+            size: speedRatio > 0.7 ? 4 : 3,
+            alpha: 0.35 + speedRatio * 0.55,
+          });
+          if (speedRatio > 0.52) {
+            particles.push({
+              x: state.player.x + 16 - dir * 16,
+              y: state.player.y + state.player.height - 12 - (Math.round(elapsed * 20) % 14),
+              vx: -dir * (52 + speedRatio * 70),
+              vy: -4,
+              born: elapsed,
+              color: 'rgba(255, 248, 224, 0.85)',
+              life: 0.18 + speedRatio * 0.12,
+              size: Math.round(4 + speedRatio * 4),
+              streak: true,
+              alpha: 0.25 + speedRatio * 0.5,
+            });
+          }
         }
-      } else stepTimer = 0.24;
+      } else {
+        stepTimer = 0.16;
+      }
       wasGrounded = state.player.grounded;
       previousVy = state.player.vy;
 
@@ -669,14 +618,12 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       cancelAnimationFrame(raf);
       observer.disconnect();
       unbind();
+      unbindPointer();
       engineRef.current = null;
       window.removeEventListener('keydown', keyUnlock);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      frame.removeEventListener('pointerdown', pointerDown, true);
-      frame.removeEventListener('pointermove', pointerMove);
-      frame.removeEventListener('pointerup', pointerUp, true);
-      frame.removeEventListener('pointercancel', cancel, true);
-      frame.removeEventListener('lostpointercapture', cancel);
+      window.removeEventListener('pageshow', onResumeAudio);
+      window.removeEventListener('focus', onResumeAudio);
     };
   }, [ready]);
 

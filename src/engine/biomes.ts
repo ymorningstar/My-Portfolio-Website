@@ -240,13 +240,62 @@ function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, c
       break;
     }
     case 'flags': {
-      const colors = [['#D83B3B', '#FFF4E0', '#263E87'], ['#13864E', '#FFF4E0', '#C93434'], ['#E3B52F', '#BD3434', '#24549C'], ['#191919', '#E13838', '#E8D264']];
-      colors.forEach((stripe, i) => {
-        const fx = x + i * 76;
-        fill(ctx, '#6B4934', fx, item.y, 4, item.height);
-        stripe.forEach((color, j) => fill(ctx, color, fx + 4, item.y + j * 10, 34, 10));
-        fill(ctx, '#E7C774', fx + 12, item.y + item.height - 9, 16, 3);
-      });
+      // Crisp nation flags matching the 4 languages (Egypt · AR, USA · EN, Spain · ES, Germany · DE)
+      const w = 44, h = 30;
+      const drawFlag = (fx: number, nation: 'eg' | 'us' | 'es' | 'de') => {
+        const fy = item.y + 4;
+        // Shadow, fluted pole, brass finial & stone socket
+        fill(ctx, 'rgba(16, 12, 10, 0.28)', fx + 2, item.y + 2, 4, item.height - 2);
+        fill(ctx, '#583A28', fx, item.y, 4, item.height);
+        fill(ctx, '#A4774E', fx + 1, item.y + 1, 1, item.height - 4);
+        fill(ctx, '#FFD26A', fx - 1, item.y - 4, 6, 4);
+        fill(ctx, '#FFF5C4', fx, item.y - 3, 2, 2);
+        fill(ctx, '#38302A', fx - 5, item.y + item.height - 8, 14, 8);
+        fill(ctx, '#6E6153', fx - 4, item.y + item.height - 8, 12, 2);
+        // Dark crisp flag cloth frame
+        fill(ctx, '#261D18', fx + 3, fy - 1, w + 2, h + 2);
+        if (nation === 'eg') {
+          fill(ctx, '#CE1126', fx + 4, fy, w, 10);
+          fill(ctx, '#FFFDF5', fx + 4, fy + 10, w, 10);
+          fill(ctx, '#17191C', fx + 4, fy + 20, w, 10);
+          // Golden Eagle of Saladin centered in white band
+          fill(ctx, '#C89228', fx + 23, fy + 12, 6, 6);
+          fill(ctx, '#FFD966', fx + 24, fy + 11, 4, 5);
+          fill(ctx, '#B37B1A', fx + 21, fy + 13, 2, 3);
+          fill(ctx, '#B37B1A', fx + 29, fy + 13, 2, 3);
+        } else if (nation === 'us') {
+          // 7 crisp alternating stripes + navy star canton
+          const stripeH = [4, 4, 4, 4, 4, 5, 5];
+          let sy = fy;
+          stripeH.forEach((sh, j) => {
+            fill(ctx, j % 2 === 0 ? '#C62828' : '#FFFDF5', fx + 4, sy, w, sh);
+            sy += sh;
+          });
+          fill(ctx, '#1B3C82', fx + 4, fy, 19, 16);
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 4; c++) {
+              fill(ctx, '#FFFDF5', fx + 6 + c * 4 + (r % 2), fy + 2 + r * 5, 2, 2);
+            }
+          }
+        } else if (nation === 'es') {
+          fill(ctx, '#AA151B', fx + 4, fy, w, 7);
+          fill(ctx, '#F1BF00', fx + 4, fy + 7, w, 16);
+          fill(ctx, '#AA151B', fx + 4, fy + 23, w, 7);
+          // Coat of arms emblem
+          fill(ctx, '#8A241E', fx + 15, fy + 10, 7, 10);
+          fill(ctx, '#D49A2A', fx + 16, fy + 11, 5, 8);
+          fill(ctx, '#FFF2B2', fx + 17, fy + 9, 3, 2);
+          fill(ctx, '#AA151B', fx + 17, fy + 13, 3, 3);
+        } else {
+          fill(ctx, '#17191C', fx + 4, fy, w, 10);
+          fill(ctx, '#DD0000', fx + 4, fy + 10, w, 10);
+          fill(ctx, '#FFCE00', fx + 4, fy + 20, w, 10);
+        }
+        // Subtle cloth sheen & bottom fold shadow for hand-crafted depth
+        fill(ctx, 'rgba(255, 255, 240, 0.14)', fx + 4, fy, w, 3);
+        fill(ctx, 'rgba(10, 12, 18, 0.16)', fx + w - 4, fy, 8, h);
+      };
+      (['eg', 'us', 'es', 'de'] as const).forEach((nation, i) => drawFlag(x + i * 76, nation));
       break;
     }
     case 'violin': break;

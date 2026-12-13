@@ -195,13 +195,13 @@ export class LivingWorldController {
       if (this.airplane.x > 6600) this.airplane.active = false;
     }
 
-    // 2. Steaming coffee mug on wooden crate (x = 1385): continuous rising 1px pixel steam wisps
-    if (Math.abs(playerX - 1385) < 420) {
+    // 2. Steaming coffee mug on wooden crate (x = 1418): continuous rising 1px pixel steam wisps
+    if (Math.abs(playerX - 1418) < 420) {
       this.coffeeTimer += dt;
       if (this.coffeeTimer > 0.28) {
         this.coffeeTimer = 0;
         this.sparks.push({
-          x: 1385 + Math.sin(time * 5) * 4,
+          x: 1418 + Math.sin(time * 5) * 4,
           y: 470,
           vx: Math.sin(time * 3) * 5,
           vy: -18,
@@ -306,13 +306,13 @@ export class LivingWorldController {
   }
 
   private updateEngineRoom(dt: number, time: number, playerX: number) {
-    // 1. Holographic neural brain pedestal (x = 1320): crackling cyan synapse sparks
-    if (Math.abs(playerX - 1320) < 260) {
+    // 1. Holographic neural brain pedestal (x = 1415): crackling cyan synapse sparks
+    if (Math.abs(playerX - 1415) < 260) {
       this.brainTimer += dt;
       if (this.brainTimer > 0.18) {
         this.brainTimer = 0;
         this.sparks.push({
-          x: 1320 + Math.sin(time * 9) * 26,
+          x: 1415 + Math.sin(time * 9) * 26,
           y: 404 + Math.cos(time * 7) * 16,
           vx: Math.sin(time * 13) * 22,
           vy: -24 - Math.abs(Math.cos(time * 5)) * 16,
@@ -401,13 +401,13 @@ export class LivingWorldController {
       }
     }
 
-    // 2. Industrial steam pipe valve (x = 1340): rhythmic upward white pixel steam puffs on pass
-    if (Math.abs(playerX - 1340) < 240) {
+    // 2. Industrial steam pipe valve (x = 1410): rhythmic upward white pixel steam puffs on pass
+    if (Math.abs(playerX - 1410) < 240) {
       this.steamTimer += dt;
       if (this.steamTimer > 0.14) {
         this.steamTimer = 0;
         this.sparks.push({
-          x: 1348 + Math.sin(time * 9) * 5,
+          x: 1418 + Math.sin(time * 9) * 5,
           y: 422,
           vx: Math.sin(time * 7) * 14,
           vy: -58 - Math.abs(Math.cos(time * 5)) * 22,
@@ -510,14 +510,14 @@ export class LivingWorldController {
       }
 
       // 3. Egyptian date palm trees framing Giza & Language Coins
-      for (const palmX of [855, 4355]) {
+      for (const palmX of [855, 4310]) {
         const screenX = palmX - cameraX;
         if (onScreen(screenX - 110, 220, width)) this.drawGrounded(ctx, palmTree, screenX, gY + 2, 224);
       }
 
       // 4. Cairo street props: bench + steaming coffee crate, lantern signpost, potted cactus
-      if (onScreen(1310 - cameraX - 60, 140, width)) this.drawGrounded(ctx, bench, 1310 - cameraX, gY + 1, 62);
-      if (onScreen(1385 - cameraX - 40, 80, width)) this.drawGrounded(ctx, coffeeCrate, 1385 - cameraX, gY + 1, 56);
+      if (onScreen(1345 - cameraX - 60, 140, width)) this.drawGrounded(ctx, bench, 1345 - cameraX, gY + 1, 62);
+      if (onScreen(1418 - cameraX - 40, 80, width)) this.drawGrounded(ctx, coffeeCrate, 1418 - cameraX, gY + 1, 56);
       if (onScreen(2165 - cameraX - 50, 100, width)) {
         const lx = 2165 - cameraX;
         const halo = ctx.createRadialGradient(lx + 14, gY - 78, 3, lx + 14, gY - 78, 42);

@@ -22,7 +22,7 @@ const label = (ctx: Ctx, value: string, x: number, y: number, color: string, siz
 };
 
 /** World-space X anchor of the Final Castle Plaza (to the right of the flagpole). */
-export const FINALE_CASTLE_OFFSET = 280;
+const FINALE_CASTLE_OFFSET = 280;
 export const FINALE_PLAZA_X = 6480 + FINALE_CASTLE_OFFSET + 80;
 
 function drawCastle(ctx: Ctx, x: number, groundY: number, locale: Locale) {
