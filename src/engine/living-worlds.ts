@@ -19,23 +19,16 @@ import {
   type DroneState,
   type ShootingStar,
 } from './living-worlds-mid';
+import { createSignBirds, type TappableBird } from './living-taps';
 
 type Ctx = CanvasRenderingContext2D;
 const px = (n: number) => Math.round(n);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const onScreen = (x: number, w: number, viewW: number, pad = 220) => x + w >= -pad && x <= viewW + pad;
 
-interface BirdState {
-  world: WorldLevel['id'];
-  perchX: number;
-  perchY: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  flying: boolean;
-  facing: -1 | 1;
-}
+const APPLE_TREE_X = 3110;
+const SAKURA_TREE_X = 3720;
+const SCANNER_GATE_X = 760;
 
 interface NewtonAppleState {
   phase: 'hanging' | 'falling' | 'done';
@@ -57,10 +50,6 @@ export interface LivingCallbacks {
   onDizzy: (duration: number) => void;
 }
 
-const APPLE_TREE_X = 3110;
-const SAKURA_TREE_X = 3720;
-const SCANNER_GATE_X = 760;
-
 /**
  * Stateful micro-interaction controller for ALL 5 living worlds (25+ interactive props & companions).
  * Drawn in two passes: `drawBackgroundLayer` (behind character) and `drawForegroundLayer` (in front of character).
@@ -68,7 +57,7 @@ const SCANNER_GATE_X = 760;
 export class LivingWorldController {
   private sparks: LivingSpark[] = [];
   private popups: LivingPopup[] = [];
-  private birds: BirdState[] = [];
+  private birds: TappableBird[] = [];
   private apple: NewtonAppleState = { phase: 'hanging', x: APPLE_TREE_X, y: 356, vy: 0 };
   private airplane: AirplaneState = { triggered: false, active: false, x: 1800, y: 112, contrailTimer: 0 };
   private drone: DroneState = { phase: 'waiting', x: 2560, y: 120, timer: 0 };
@@ -103,12 +92,7 @@ export class LivingWorldController {
     this.telescopeTriggered = false;
     this.scannerState = 'idle';
     this.scannerTimer = 0;
-    this.birds = [
-      // Perched cleanly on top cornice of World 1-1 Identity (1060) & Languages (5160), and World 1-5 Books (3480)
-      { world: 'origin', perchX: 1002, perchY: 200, x: 1002, y: 200, vx: 0, vy: 0, flying: false, facing: 1 },
-      { world: 'origin', perchX: 5106, perchY: 200, x: 5106, y: 200, vx: 0, vy: 0, flying: false, facing: 1 },
-      { world: 'beyond', perchX: 3426, perchY: 200, x: 3426, y: 200, vx: 0, vy: 0, flying: false, facing: 1 },
-    ];
+    this.birds = createSignBirds();
   }
 
   private helpers(): LivingHelpers {
@@ -116,17 +100,17 @@ export class LivingWorldController {
       drawGrounded: this.drawGrounded,
       drawOwlOnLamp: this.drawOwlOnLamp,
       emit: (p) => this.sparks.push({ ...p, age: 0 }),
-      popup: (x, y, text, color = '#FFF4C2') => this.popups.push({ x, y, text, color, age: 0, life: 1.55 }),
+      popup: (x, y, text, color = '#FFF4C2') => this.popups.push({ x, y, text, color, age: 0, life: 2.25 }),
       sfx: (name) => this.callbacks.onSfx(name),
     };
   }
 
   isHoverInteractive(level: WorldLevel, wx: number, wy: number, playerX: number, playerY: number, isPlayingViolin: boolean): boolean {
-    return checkLivingHover({ level, wx, wy, playerX, playerY, isPlayingViolin, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds });
+    return checkLivingHover({ level, wx, wy, playerX, playerY, isPlayingViolin, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds, stars: this.stars });
   }
 
-  tryInteract(level: WorldLevel, wx: number, wy: number, playerX: number, playerY: number, isPlayingViolin: boolean): 'cat' | 'other' | null {
-    return handleLivingTap({ level, wx, wy, playerX, playerY, isPlayingViolin, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds }, this.helpers());
+  tryInteract(level: WorldLevel, wx: number, wy: number, playerX: number, playerY: number, isPlayingViolin: boolean, time = 0): 'cat' | 'other' | null {
+    return handleLivingTap({ level, wx, wy, playerX, playerY, isPlayingViolin, airplane: this.airplane, drone: this.drone, late: this.late, birds: this.birds, stars: this.stars }, time, this.helpers());
   }
 
   update(dt: number, time: number, level: WorldLevel, playerX: number, playerY: number, playerFacing: -1 | 1, playerVx: number) {
@@ -137,22 +121,23 @@ export class LivingWorldController {
       this.stars = [];
     }
 
-    // Update birds perched on signs — take flight diagonally when Youssif walks within ~125px!
-    for (const bird of this.birds) {
-      if (bird.world !== level.id) continue;
-      if (!bird.flying && Math.abs(playerX - bird.perchX) < 128) {
+    // Update bird flocks perched on signs — lift off in staggered organic waves when Youssif walks close!
+    this.birds.forEach((bird, idx) => {
+      if (bird.world !== level.id) return;
+      if (!bird.flying && Math.abs(playerX - bird.perchX) < bird.triggerRange) {
         bird.flying = true;
-        bird.facing = playerX <= bird.perchX ? 1 : -1;
-        bird.vx = bird.facing * (128 + (bird.perchX % 25));
-        bird.vy = -108;
+        bird.facing = idx % 2 === 0 ? (playerX <= bird.perchX ? 1 : -1) : -1;
+        if (idx % 3 === 0) bird.facing = 1;
+        bird.vx = bird.facing * (112 + (idx % 4) * 24);
+        bird.vy = -96 - (idx % 3) * 22;
         this.callbacks.onSfx('vine');
       }
       if (bird.flying) {
         bird.x += bird.vx * dt;
         bird.y += bird.vy * dt;
-        bird.vy = Math.max(-165, bird.vy - 18 * dt);
+        bird.vy = Math.max(-175, bird.vy - 18 * dt);
       }
-    }
+    });
 
     if (level.id === 'origin') this.updateOrigin(dt, time, playerX, playerY);
     else if (level.id === 'engine-room') this.updateEngineRoom(dt, time, playerX);
@@ -568,7 +553,9 @@ export class LivingWorldController {
         const bx = b.x - cameraX;
         if (!onScreen(bx - 30, 60, width) || b.y < -60) continue;
         const idx = b.flying ? 1 + (Math.floor(time * 13) % 2) : 0;
-        this.drawGrounded(ctx, birds[idx], bx, b.y + 2, b.flying ? 26 : 24, b.facing < 0);
+        const perchedLook = !b.flying && Math.floor(time * 0.75 + b.perchX * 0.17) % 6 === 0 ? -b.facing : b.facing;
+        const hopY = !b.flying && Math.floor(time * 2.5 + b.perchX * 0.31) % 14 === 0 ? -2 : 0;
+        this.drawGrounded(ctx, birds[idx], bx, b.y + 2 + hopY, b.flying ? 26 : 24, perchedLook < 0);
       }
     }
   }

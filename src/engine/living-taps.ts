@@ -1,0 +1,136 @@
+import type { WorldId } from '../data/types';
+import type { LivingHelpers } from './living-worlds-late';
+
+export interface TappableBird {
+  world: WorldId;
+  perchX: number;
+  perchY: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  flying: boolean;
+  facing: -1 | 1;
+  triggerRange: number;
+}
+
+const signBird = (world: WorldId, perchX: number, perchY: number, facing: -1 | 1, triggerRange: number): TappableBird => ({
+  world, perchX, perchY, x: perchX, y: perchY, vx: 0, vy: 0, flying: false, facing, triggerRange,
+});
+
+/** Creates multi-bird flocks perched neatly atop signs in World 1-1 and World 1-5. */
+export function createSignBirds(): TappableBird[] {
+  return [
+    signBird('origin', 988, 200, 1, 146),
+    signBird('origin', 1022, 200, -1, 128),
+    signBird('origin', 1084, 200, 1, 112),
+    signBird('origin', 2758, 200, 1, 142),
+    signBird('origin', 2792, 200, -1, 122),
+    signBird('origin', 5094, 200, 1, 146),
+    signBird('origin', 5126, 200, -1, 126),
+    signBird('origin', 5176, 200, 1, 110),
+    signBird('origin', 5818, 200, 1, 140),
+    signBird('origin', 5854, 200, -1, 118),
+    signBird('beyond', 974, 200, 1, 144),
+    signBird('beyond', 1008, 200, -1, 124),
+    signBird('beyond', 1060, 200, 1, 108),
+    signBird('beyond', 1916, 192, 1, 140),
+    signBird('beyond', 1952, 192, -1, 118),
+    signBird('beyond', 3412, 200, 1, 144),
+    signBird('beyond', 3444, 200, -1, 124),
+    signBird('beyond', 3492, 200, 1, 108),
+  ];
+}
+
+export interface PropZone {
+  id: string;
+  world: WorldId;
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  popup: string;
+  color: string;
+  sfx: 'kick' | 'vine' | 'powerup' | 'powerup-appears' | 'coin' | 'oneup' | 'bump';
+  sparkKind: 'star' | 'pixel' | 'petal' | 'steam' | 'note' | 'popcorn' | 'heart';
+  sparkColors: readonly string[];
+  count: number;
+  gravity: number;
+}
+
+const gY = 520;
+
+/** Interactive clickable/tappable prop hotspots across ALL 5 worlds (Trophy, Gramophone, Easel, Brain, Dish, Vending, Telescope, Popcorn, etc.). */
+export const PROP_ZONES: readonly PropZone[] = [
+  // ---- World 1-1 (Cairo Origin) ----
+  { id: 'palm-a', world: 'origin', x: 855, y: gY - 110, rx: 56, ry: 105, popup: 'CAIRO!', color: '#FFE084', sfx: 'vine', sparkKind: 'star', sparkColors: ['#4ADE80', '#FFE084'], count: 6, gravity: 40 },
+  { id: 'car-1', world: 'origin', x: 1175, y: gY - 32, rx: 68, ry: 34, popup: 'BEEP BEEP!', color: '#7DD3FC', sfx: 'kick', sparkKind: 'star', sparkColors: ['#FFE999', '#7DD3FC'], count: 5, gravity: 0 },
+  { id: 'bench', world: 'origin', x: 1310, y: gY - 30, rx: 46, ry: 32, popup: 'REST STOP', color: '#FFE8B8', sfx: 'kick', sparkKind: 'star', sparkColors: ['#FFE8B8', '#FFF8E6'], count: 4, gravity: -8 },
+  { id: 'coffee', world: 'origin', x: 1385, y: gY - 32, rx: 40, ry: 34, popup: 'ESPRESSO!', color: '#FDE68A', sfx: 'kick', sparkKind: 'steam', sparkColors: ['#FFF8EE', '#FFE4B8'], count: 8, gravity: -18 },
+  { id: 'lantern-1', world: 'origin', x: 2165, y: gY - 62, rx: 36, ry: 62, popup: 'LANTERN!', color: '#FFE28A', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FFE28A', '#FFFDF2'], count: 7, gravity: -10 },
+  { id: 'car-2', world: 'origin', x: 2500, y: gY - 32, rx: 68, ry: 34, popup: 'BEEP BEEP!', color: '#7DD3FC', sfx: 'kick', sparkKind: 'star', sparkColors: ['#FFE999', '#7DD3FC'], count: 5, gravity: 0 },
+  { id: 'cactus', world: 'origin', x: 2650, y: gY - 26, rx: 34, ry: 30, popup: 'OUCH!', color: '#86EFAC', sfx: 'bump', sparkKind: 'pixel', sparkColors: ['#4ADE80', '#FFE084'], count: 6, gravity: 140 },
+  { id: 'apple-tree', world: 'origin', x: 3110, y: gY - 140, rx: 92, ry: 120, popup: '9.8 m/s²!', color: '#FFE37A', sfx: 'bump', sparkKind: 'pixel', sparkColors: ['#EF4444', '#4ADE80', '#FFE37A'], count: 8, gravity: 240 },
+  { id: 'sakura', world: 'origin', x: 3720, y: gY - 120, rx: 92, ry: 110, popup: 'SAKURA!', color: '#FBCFE8', sfx: 'vine', sparkKind: 'petal', sparkColors: ['#F9A8D4', '#FBCFE8', '#FFF1F6'], count: 14, gravity: 18 },
+  { id: 'palm-b', world: 'origin', x: 4355, y: gY - 110, rx: 56, ry: 105, popup: 'NILE BREEZE!', color: '#FFE084', sfx: 'vine', sparkKind: 'star', sparkColors: ['#4ADE80', '#FFE084'], count: 6, gravity: 40 },
+  { id: 'car-3', world: 'origin', x: 5340, y: gY - 32, rx: 68, ry: 34, popup: 'BEEP BEEP!', color: '#7DD3FC', sfx: 'kick', sparkKind: 'star', sparkColors: ['#FFE999', '#7DD3FC'], count: 5, gravity: 0 },
+
+  // ---- World 1-2 (Engine Room) ----
+  { id: 'neural-brain', world: 'engine-room', x: 1380, y: gY - 68, rx: 54, ry: 68, popup: 'SYNAPSE!', color: '#67E8F9', sfx: 'powerup', sparkKind: 'star', sparkColors: ['#67E8F9', '#A5F3FC', '#FDE047'], count: 10, gravity: 0 },
+  { id: 'vending', world: 'engine-room', x: 3320, y: gY - 68, rx: 52, ry: 68, popup: 'ICE COLD!', color: '#67E8F9', sfx: 'coin', sparkKind: 'pixel', sparkColors: ['#67E8F9', '#FDE047', '#F472B6'], count: 10, gravity: 180 },
+  { id: 'dish', world: 'engine-room', x: 3740, y: gY - 56, rx: 52, ry: 58, popup: 'SIGNAL!', color: '#67E8F9', sfx: 'powerup-appears', sparkKind: 'star', sparkColors: ['#67E8F9', '#E0F2FE'], count: 8, gravity: 0 },
+  { id: 'telescope', world: 'engine-room', x: 4780, y: gY - 54, rx: 50, ry: 56, popup: 'STARGAZE!', color: '#FDE68A', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FFF8D6', '#FDE68A', '#7DD3FC'], count: 9, gravity: 0 },
+  { id: 'owl-12', world: 'engine-room', x: 1395, y: gY - 128, rx: 32, ry: 32, popup: 'HOOT!', color: '#FDE68A', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FDE68A', '#FFF7DC'], count: 5, gravity: -10 },
+
+  // ---- World 1-3 (Underground) ----
+  { id: 'scanner', world: 'underground', x: 760, y: gY - 94, rx: 64, ry: 90, popup: 'VERIFIED!', color: '#6EE7B7', sfx: 'powerup', sparkKind: 'star', sparkColors: ['#34D399', '#A7F3D0'], count: 8, gravity: 0 },
+  { id: 'valve', world: 'underground', x: 1340, y: gY - 54, rx: 46, ry: 56, popup: 'PSSSHHH!', color: '#E2E8F0', sfx: 'kick', sparkKind: 'steam', sparkColors: ['#F1F5F9', '#CBD5E1'], count: 12, gravity: -35 },
+  { id: 'crystals-a', world: 'underground', x: 3900, y: gY - 46, rx: 54, ry: 50, popup: 'CRYSTAL!', color: '#5EEAD4', sfx: 'vine', sparkKind: 'star', sparkColors: ['#2DD4BF', '#A7F3D0'], count: 9, gravity: -20 },
+  { id: 'crystals-b', world: 'underground', x: 5480, y: gY - 46, rx: 54, ry: 50, popup: 'CRYSTAL!', color: '#5EEAD4', sfx: 'vine', sparkKind: 'star', sparkColors: ['#2DD4BF', '#A7F3D0'], count: 9, gravity: -20 },
+
+  // ---- World 1-4 (Showcase — Golden Trophy + Gallery Props!) ----
+  { id: 'trophy', world: 'showcase', x: 2120, y: gY - 70, rx: 58, ry: 74, popup: 'CHAMPION!', color: '#FFD84D', sfx: 'oneup', sparkKind: 'star', sparkColors: ['#FFD84D', '#FFF9D8', '#F59E0B'], count: 14, gravity: -12 },
+  { id: 'easel', world: 'showcase', x: 3440, y: gY - 76, rx: 58, ry: 78, popup: 'CRAFT!', color: '#F9A8D4', sfx: 'vine', sparkKind: 'pixel', sparkColors: ['#FFE28A', '#F9A8D4', '#7DD3FC', '#4ADE80'], count: 12, gravity: 24 },
+  { id: 'gramophone', world: 'showcase', x: 4740, y: gY - 68, rx: 56, ry: 72, popup: 'MELODY!', color: '#FFE38A', sfx: 'vine', sparkKind: 'note', sparkColors: ['#FFE38A', '#FFF7D6', '#F4C95D'], count: 6, gravity: -6 },
+  { id: 'uplight-1', world: 'showcase', x: 1415, y: gY - 32, rx: 38, ry: 34, popup: 'SPOTLIGHT!', color: '#FFE898', sfx: 'kick', sparkKind: 'star', sparkColors: ['#FFE898', '#FFFDF2'], count: 6, gravity: -18 },
+  { id: 'uplight-2', world: 'showcase', x: 2715, y: gY - 32, rx: 38, ry: 34, popup: 'SPOTLIGHT!', color: '#FFE898', sfx: 'kick', sparkKind: 'star', sparkColors: ['#FFE898', '#FFFDF2'], count: 6, gravity: -18 },
+
+  // ---- World 1-5 (Beyond the Code) ----
+  { id: 'violin-case', world: 'beyond', x: 1155, y: gY - 28, rx: 46, ry: 34, popup: 'EINAUDI!', color: '#FFF3C4', sfx: 'vine', sparkKind: 'note', sparkColors: ['#FFF3C4', '#FFD84D'], count: 5, gravity: -6 },
+  { id: 'owl-15a', world: 'beyond', x: 1235, y: gY - 128, rx: 32, ry: 32, popup: 'HOOT!', color: '#FDE68A', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FDE68A', '#FFF7DC'], count: 5, gravity: -10 },
+  { id: 'popcorn', world: 'beyond', x: 1740, y: gY - 68, rx: 54, ry: 72, popup: 'POPCORN!', color: '#FFF4B8', sfx: 'coin', sparkKind: 'popcorn', sparkColors: ['#FFFDF0', '#FDE68A'], count: 14, gravity: 230 },
+  { id: 'clapper', world: 'beyond', x: 2200, y: gY - 48, rx: 52, ry: 52, popup: 'ACTION!', color: '#FFE49B', sfx: 'kick', sparkKind: 'star', sparkColors: ['#FFE49B', '#FFF8E0'], count: 8, gravity: 0 },
+  { id: 'owl-15b', world: 'beyond', x: 2755, y: gY - 128, rx: 32, ry: 32, popup: 'HOOT!', color: '#FDE68A', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FDE68A', '#FFF7DC'], count: 5, gravity: -10 },
+  { id: 'gas-pump', world: 'beyond', x: 4215, y: gY - 74, rx: 50, ry: 76, popup: 'FULL TANK!', color: '#FFD875', sfx: 'powerup', sparkKind: 'star', sparkColors: ['#FFD875', '#FCA5A5'], count: 8, gravity: 0 },
+  { id: 'car-bmw', world: 'beyond', x: 4428, y: gY - 36, rx: 88, ry: 40, popup: '2020 i8!', color: '#FFB870', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FFB870', '#FFF4C2'], count: 7, gravity: 0 },
+  { id: 'car-impala', world: 'beyond', x: 4816, y: gY - 36, rx: 94, ry: 40, popup: '1959 IMPALA!', color: '#FFE49E', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FFE49E', '#7DD3FC'], count: 7, gravity: 0 },
+  { id: 'car-pontiac', world: 'beyond', x: 5199, y: gY - 36, rx: 96, ry: 40, popup: '1962 V8!', color: '#FFE49E', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FFE49E', '#F9A8D4'], count: 7, gravity: 0 },
+  { id: 'cat-bed', world: 'beyond', x: 6715, y: gY - 24, rx: 46, ry: 28, popup: 'COZY!', color: '#FF9EC4', sfx: 'vine', sparkKind: 'heart', sparkColors: ['#FF5E8E', '#FF9EC4'], count: 4, gravity: -6 },
+];
+
+export function matchPropZone(world: WorldId, wx: number, wy: number): PropZone | undefined {
+  return PROP_ZONES.find((z) => z.world === world && Math.abs(wx - z.x) <= z.rx && Math.abs(wy - z.y) <= z.ry);
+}
+
+/** Fires celebratory particles, popup label, and sound when a user taps/clicks a living prop. */
+export function triggerPropZone(z: PropZone, helpers: LivingHelpers): string {
+  helpers.sfx(z.sfx);
+  helpers.popup(z.x, z.y - z.ry * 0.65 - 12, z.popup, z.color);
+  for (let i = 0; i < z.count; i++) {
+    const t = i / Math.max(1, z.count);
+    const angle = z.sparkKind === 'star' ? t * Math.PI * 2 : -Math.PI * 0.9 + t * Math.PI * 0.8;
+    const speed = z.sparkKind === 'star' ? 42 + (i % 3) * 18 : 34 + (i % 4) * 20;
+    helpers.emit({
+      x: z.x + Math.cos(angle) * (z.sparkKind === 'petal' ? 18 : 8),
+      y: z.y - (z.sparkKind === 'note' ? 28 : 10),
+      vx: Math.cos(angle) * speed,
+      vy: z.sparkKind === 'note' ? -34 - (i % 3) * 8 : z.sparkKind === 'steam' ? -28 - (i % 4) * 10 : Math.sin(angle) * speed - 22,
+      color: z.sparkColors[i % z.sparkColors.length] ?? z.color,
+      size: z.sparkKind === 'star' ? 7 : z.sparkKind === 'heart' ? 6 : 4,
+      life: z.sparkKind === 'note' ? 1.85 : z.sparkKind === 'petal' ? 2.1 : 0.95 + (i % 3) * 0.14,
+      gravity: z.gravity,
+      kind: z.sparkKind,
+    });
+  }
+  return z.id;
+}

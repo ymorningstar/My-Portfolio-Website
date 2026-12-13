@@ -170,7 +170,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     const engine = createPhysicsEngine({
       onSfx: (name) => audio.playSfx(name),
       onWorldChange: (index) => {
-        cameraX = levels[index]?.entryPipe ? 0 : levels[index]?.spawn.x ?? 0;
+        cameraWarpRef.current = true;
         cameraVelocity = 0;
         lookAhead = 0;
         audio.setWorldTrack(index);
@@ -302,7 +302,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
           if (chest) openChest(chest.x, chest.y, chest.width);
         } else if (current.kind === 'living') {
           const snap = engine.getState();
-          const hit = living.tryInteract(levels[snap.currentBiomeIndex], current.wx, current.wy, snap.player.x + snap.player.width / 2, snap.player.y + snap.player.height, snap.isPlayingViolin);
+          const hit = living.tryInteract(levels[snap.currentBiomeIndex], current.wx, current.wy, snap.player.x + snap.player.width / 2, snap.player.y + snap.player.height, snap.isPlayingViolin, elapsed);
           if (hit === 'cat') cbRef.current.onSecret?.('cat');
         } else if (current.interaction) {
           cbRef.current.onInteraction?.(current.interaction);

@@ -1,16 +1,7 @@
 import type { WorldLevel } from '../data/levels';
 import type { LivingAssets } from './assetLoader';
 import type { LateWorldState, LivingHelpers } from './living-worlds-late';
-
-export interface TappableBird {
-  world: WorldLevel['id'];
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  flying: boolean;
-  facing: -1 | 1;
-}
+import { matchPropZone, triggerPropZone, type TappableBird } from './living-taps';
 
 export interface LivingTapContext {
   level: WorldLevel;
@@ -23,20 +14,22 @@ export interface LivingTapContext {
   drone: DroneState;
   late: LateWorldState;
   birds: TappableBird[];
+  stars: ShootingStar[];
 }
 
-/** Checks whether the pointer hovers over a tappable living creature/prop (cat, violin, drone, airplane, birds). */
+/** Checks whether the pointer hovers over a tappable creature, trophy, vehicle, or showcase prop. */
 export function checkLivingHover(c: LivingTapContext): boolean {
   const gY = c.level.groundY;
   if (c.level.id === 'beyond' && c.late.cat.initialized && Math.hypot(c.wx - c.late.cat.x, c.wy - (gY - 26)) <= 52) return true;
   if (c.level.id === 'beyond' && c.isPlayingViolin && Math.hypot(c.wx - c.playerX, c.wy - (c.playerY - 68)) <= 52) return true;
   if (c.level.id === 'engine-room' && (c.drone.phase === 'swoop' || c.drone.phase === 'scan' || c.drone.phase === 'zip') && Math.hypot(c.wx - c.drone.x, c.wy - c.drone.y) <= 54) return true;
   if (c.level.id === 'origin' && c.airplane.active && Math.hypot(c.wx - c.airplane.x, c.wy - c.airplane.y) <= 74) return true;
-  return c.birds.some((b) => b.world === c.level.id && !b.flying && Math.hypot(c.wx - b.x, c.wy - (b.y - 12)) <= 44);
+  if (c.birds.some((b) => b.world === c.level.id && !b.flying && Math.hypot(c.wx - b.x, c.wy - (b.y - 12)) <= 44)) return true;
+  return Boolean(matchPropZone(c.level.id, c.wx, c.wy));
 }
 
-/** Executes interactive delight taps: Pet the Cat, Violin flourish, AI Drone beep, Airplane flash, and Sign Bird takeoff. */
-export function handleLivingTap(c: LivingTapContext, helpers: LivingHelpers): 'cat' | 'other' | null {
+/** Executes interactive delight taps: Cat, Violin, Drone, Airplane, Perched Birds, Golden Trophy & ALL world props! */
+export function handleLivingTap(c: LivingTapContext, time: number, helpers: LivingHelpers): 'cat' | 'other' | null {
   const gY = c.level.groundY;
   // 1. Pet the Orange Cat in World 1-5 -> joyful hop + pixel hearts + PURR!
   if (c.level.id === 'beyond' && c.late.cat.initialized && Math.hypot(c.wx - c.late.cat.x, c.wy - (gY - 26)) <= 54) {
@@ -97,16 +90,28 @@ export function handleLivingTap(c: LivingTapContext, helpers: LivingHelpers): 'c
     }
     return 'other';
   }
-  // 5. Tap any perched sign bird -> immediate takeoff into the sky!
+  // 5. Tap any perched sign bird -> immediate takeoff + CHIRP!
   for (const b of c.birds) {
     if (b.world === c.level.id && !b.flying && Math.hypot(c.wx - b.x, c.wy - (b.y - 12)) <= 46) {
       b.flying = true;
       b.facing = c.wx <= b.x ? 1 : -1;
-      b.vx = b.facing * 138;
-      b.vy = -120;
+      b.vx = b.facing * (128 + (Math.round(b.perchX) % 28));
+      b.vy = -124;
       helpers.sfx('vine');
+      helpers.popup(b.x, b.y - 26, 'CHIRP!', '#FFE9A8');
       return 'other';
     }
+  }
+  // 6. Tap Trophy in 1-4 ("الكاس") or any grounded showcase/scenic prop across Worlds 1-1..1-5!
+  const zone = matchPropZone(c.level.id, c.wx, c.wy);
+  if (zone) {
+    const id = triggerPropZone(zone, helpers);
+    if (id === 'trophy') c.late.trophyFlashAt = time;
+    if (id === 'telescope') {
+      c.stars.push({ x: 4650, y: 72, vx: 390, vy: 112, age: 0, life: 1.05 });
+      c.stars.push({ x: 4725, y: 50, vx: 350, vy: 94, age: -0.18, life: 1.0 });
+    }
+    return 'other';
   }
   return null;
 }

@@ -4,7 +4,7 @@ import { bindSplitControls, type MoveDirection } from './controls';
 import { PipeWarp } from './warp';
 
 type Level = (typeof levels)[number];
-type Rect = { x: number; y: number; width: number; height: number; id: string; block?: string; destination?: WorldId };
+type Rect = { x: number; y: number; width: number; height: number; id: string; block?: string; destination?: WorldId; isEntry?: boolean };
 export type PhysicsSfx = 'jump' | 'coin' | 'pipe' | 'flagpole' | 'bump';
 export interface ParticleEvent { readonly id: number; readonly kind: 'coin' | 'block-bounce' | 'firework'; readonly x: number; readonly y: number; readonly blockId?: string; readonly contentKey?: string }
 export interface PhysicsSnapshot {
@@ -92,7 +92,7 @@ export class PhysicsEngine {
       pipeWarp: this.warp ? {
         progress: clamp(this.warp.elapsed / 1.4),
         phase: this.warp.elapsed < 0.28 ? 'approach' : this.warp.elapsed < 0.70 ? 'sink' : this.warp.elapsed < 0.98 ? 'wipe' : 'emerge',
-        pipeTopY: this.warp.elapsed < 0.70 ? this.warp.pipeY : (levels[this.index].entryPipe?.y ?? this.warp.pipeY),
+        pipeTopY: this.warp.elapsed < 0.70 ? this.warp.pipeY : this.warp.destPipeY,
         clip: this.warp.elapsed >= 0.28 && this.warp.elapsed < 1.18,
         from: levels[this.warp.from].id, to: levels[this.warp.to].id,
       } : null,
@@ -186,7 +186,7 @@ export class PhysicsEngine {
   private buildSolids(level: Level): Rect[] {
     return [
       ...level.pipes.map((pipe) => ({ ...pipe, destination: pipe.destination as WorldId })),
-      ...(level.entryPipe ? [{ ...level.entryPipe, destination: undefined }] : []),
+      ...(level.entryPipe ? [{ ...level.entryPipe, destination: undefined, isEntry: true }] : []),
       ...level.blocks.filter((block) => block.kind !== 'coin').map((block) => ({ ...block, block: block.kind as string })),
     ];
   }
@@ -215,8 +215,16 @@ export class PhysicsEngine {
     const sweptLeft = Math.min(previous.x, p.x);
     const sweptRight = Math.max(previous.x, p.x) + WIDTH;
     for (const solid of solids) {
+      if (solid.isEntry && this.index > 0 && direction === -1 && p.grounded && Math.abs(p.y + HEIGHT - solid.y) <= 4 && p.x + WIDTH > solid.x && p.x < solid.x + solid.width) {
+        this.startBackWarp(solid);
+        return;
+      }
       if (!overlaps(p, solid)) continue;
       if (solid.destination && direction === 1 && p.grounded && previous.x + WIDTH <= solid.x + 5) { this.startWarp(solid); return; }
+      if (solid.isEntry && this.index > 0 && direction === -1 && p.grounded && previous.x >= solid.x + solid.width - 5) {
+        this.startBackWarp(solid);
+        return;
+      }
       if (p.vx > 0 && previous.x + WIDTH <= solid.x + 5) { p.x = solid.x - WIDTH; p.vx = 0; }
       else if (p.vx < 0 && previous.x >= solid.x + solid.width - 5) { p.x = solid.x + solid.width; p.vx = 0; }
     }
@@ -238,6 +246,10 @@ export class PhysicsEngine {
         p.vy = 0;
         p.grounded = true;
         this.coyote = COYOTE_TIME;
+        if (landing?.isEntry && this.index > 0 && direction === -1) {
+          this.startBackWarp(landing);
+          return;
+        }
         if (landing?.block === 'question' && !this.isUsed(landing.id)) {
           const block = level.blocks.find((item) => item.id === landing?.id && item.kind === 'question');
           if (block) this.hitBlock(block as Extract<Level['blocks'][number], { kind: 'question' | 'brick' }>);
@@ -290,6 +302,7 @@ export class PhysicsEngine {
     });
     return coinAhead || solids.some((solid) => {
       if (solid.destination && direction === 1) return false;
+      if (solid.isEntry && direction === -1) return false;
       const ahead = direction === 1 ? solid.x - (p.x + WIDTH) : p.x - (solid.x + solid.width);
       if (ahead < -24 || ahead > 56) return false;
       const wall = ahead >= -8 && solid.y < p.y + HEIGHT - 5 && solid.y + solid.height > p.y + 8;
@@ -327,6 +340,16 @@ export class PhysicsEngine {
     const to = levels.findIndex((level) => level.id === pipe.destination);
     if (to < 0) return;
     this.warp = new PipeWarp(this.index, to, this.player.x, this.player.y, pipe.x + (pipe.width - WIDTH) / 2, pipe.y);
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.nearbyPortal = null;
+    this.callbacks.onSfx?.('jump');
+  }
+
+  private startBackWarp(entryPipe: Rect) {
+    if (this.index <= 0) return;
+    const to = this.index - 1;
+    this.warp = new PipeWarp(this.index, to, this.player.x, this.player.y, entryPipe.x + (entryPipe.width - WIDTH) / 2, entryPipe.y);
     this.player.vx = 0;
     this.player.vy = 0;
     this.nearbyPortal = null;
