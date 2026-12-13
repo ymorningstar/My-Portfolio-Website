@@ -1,47 +1,85 @@
 export type SpriteSheetName = 'character' | 'cars';
+
+export interface LivingAssets {
+  dizzyFrames: HTMLCanvasElement[];  // 2 frames (stars orbiting left/right)
+  catFrames: HTMLCanvasElement[];    // 4 frames (0=sit, 1=lick paw, 2=runA, 3=runB)
+  owlFrames: HTMLCanvasElement[];    // 2 frames (0=open, 1=blink)
+  birdFrames: HTMLCanvasElement[];   // 3 frames (0=perched, 1=wingsUp, 2=wingsDown)
+  commonProps: HTMLCanvasElement[];  // 4 props (0=bench, 1=lantern, 2=cactus, 3=coffeeCrate)
+  world1Props: HTMLCanvasElement[];  // 5 props (0=airplane, 1=sedan, 2=appleTree, 3=sakuraTree, 4=palmTree)
+  redApple: HTMLCanvasElement | null;
+  world2Props: HTMLCanvasElement[];  // 5 props (0=drone, 1=neuralBrain, 2=dish, 3=vending, 4=telescope)
+  world3Props: HTMLCanvasElement[];  // 5 props (0=scannerGate, 1=steamValve, 2=hackerDesk, 3=cctv, 4=crystals)
+  world4Props: HTMLCanvasElement[];  // 5 props (0=stanchions, 1=trophy, 2=uplight, 3=easel, 4=gramophone)
+  world5Props: HTMLCanvasElement[];  // 5 props (0=popcornCart, 1=directorChair, 2=gasPump, 3=violinCase, 4=catBed)
+}
+
 export interface GameAssets {
   tiles: HTMLImageElement | null;
   characterFrames: HTMLCanvasElement[];
   carFrames: HTMLCanvasElement[];
+  living: LivingAssets;
 }
+
+const emptyLiving = (): LivingAssets => ({
+  dizzyFrames: [],
+  catFrames: [],
+  owlFrames: [],
+  birdFrames: [],
+  commonProps: [],
+  world1Props: [],
+  redApple: null,
+  world2Props: [],
+  world3Props: [],
+  world4Props: [],
+  world5Props: [],
+});
+
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 let loaded: Promise<GameAssets> | null = null;
-let currentAssets: GameAssets = { tiles: null, characterFrames: [], carFrames: [] };
+let currentAssets: GameAssets = { tiles: null, characterFrames: [], carFrames: [], living: emptyLiving() };
 let carFramesPromise: Promise<HTMLCanvasElement[]> | null = null;
+let livingPromise: Promise<LivingAssets> | null = null;
 
 function loadImage(url: string): Promise<HTMLImageElement | null> {
   const previous = imageCache.get(url);
   if (previous) return previous;
-  const promise = fetch(url).then(async (response) => {
-    if (!response.ok) return null;
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
     const image = new Image();
-    const objectUrl = URL.createObjectURL(await response.blob());
-    return new Promise<HTMLImageElement | null>((resolve) => {
-      image.onload = () => { URL.revokeObjectURL(objectUrl); resolve(image); };
-      image.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(null); };
-      image.src = objectUrl;
-    });
-  }).catch(() => null);
+    image.decoding = 'async';
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = url;
+  });
   imageCache.set(url, promise);
   return promise;
 }
 
+/**
+ * Flood-fills only outer border matte pixels if the sheet has an opaque white/neutral background.
+ * Sheets that already ship with clean alpha borders (`a === 0` at corners) are preserved untouched,
+ * keeping soft glows and interior whites (shirts, fuselage, eyes, coffee mug, milk bowl) intact.
+ */
 function keyWhiteBackground(image: HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return canvas;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, 0, 0);
   const { width, height } = canvas;
   const data = ctx.getImageData(0, 0, width, height);
   const pixels = data.data;
+  const edgeSamples = [[0, 0], [width - 1, 0], [0, height - 1], [width - 1, height - 1]];
+  // If all four corners are already transparent, no white-matte keying is needed.
+  if (edgeSamples.every(([sx, sy]) => (pixels[((sy ?? 0) * width + (sx ?? 0)) * 4 + 3] ?? 0) < 16)) {
+    return canvas;
+  }
   const seen = new Uint8Array(width * height);
   const queue = new Int32Array(width * height);
   let read = 0;
   let write = 0;
-  // Matte samples are taken only at the image edge. Connectivity protects white fabric and chrome inside dark sprite outlines.
-  const edgeSamples = [[0, 0], [width - 1, 0], [0, height - 1], [width - 1, height - 1]];
   const background = [0, 0, 0];
   for (const [sx, sy] of edgeSamples) {
     const offset = ((sy ?? 0) * width + (sx ?? 0)) * 4;
@@ -64,7 +102,7 @@ function keyWhiteBackground(image: HTMLImageElement): HTMLCanvasElement {
   const seed = (x: number, y: number) => {
     const pixel = y * width + x;
     const index = pixel * 4;
-    if (!seen[pixel] && pixels[index + 3] > 0 && isMatte(index)) {
+    if (!seen[pixel] && (pixels[index + 3] ?? 0) > 0 && isMatte(index)) {
       seen[pixel] = 1;
       queue[write++] = pixel;
     }
@@ -83,6 +121,157 @@ function keyWhiteBackground(image: HTMLImageElement): HTMLCanvasElement {
   }
   ctx.putImageData(data, 0, 0);
   return canvas;
+}
+
+function cropCanvas(source: HTMLCanvasElement, x: number, y: number, w: number, h: number): HTMLCanvasElement {
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, w);
+  out.height = Math.max(1, h);
+  const ctx = out.getContext('2d');
+  if (ctx) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(source, x, y, w, h, 0, 0, w, h);
+  }
+  return out;
+}
+
+/** Finds tight opaque bounds inside a region while ignoring isolated 1-2px alpha noise specks. */
+function tightBounds(data: Uint8ClampedArray, imgW: number, x0: number, y0: number, x1: number, y1: number, alphaMin = 180, minSpan = 3) {
+  let top = y1, bottom = y0 - 1;
+  for (let y = y0; y < y1; y++) {
+    const rowOff = y * imgW;
+    let count = 0;
+    for (let x = x0; x < x1; x++) {
+      if ((data[(rowOff + x) * 4 + 3] ?? 0) >= alphaMin && ++count >= minSpan) {
+        if (y < top) top = y;
+        bottom = y;
+        break;
+      }
+    }
+  }
+  if (bottom < top) return null;
+  let left = x1, right = x0 - 1;
+  for (let x = x0; x < x1; x++) {
+    let count = 0;
+    for (let y = top; y <= bottom; y++) {
+      if ((data[(y * imgW + x) * 4 + 3] ?? 0) >= alphaMin && ++count >= minSpan) {
+        if (x < left) left = x;
+        right = x;
+        break;
+      }
+    }
+  }
+  return right < left ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/**
+ * Segments a horizontal strip `[y0, y1)` into `expectedCount` sprites by empty vertical column gutters.
+ * Ignores isolated 1-2px alpha noise specks and merges tiny detached clusters (stars, petals, milk bowls)
+ * into their nearest parent sprite by repeatedly merging the smallest horizontal gap.
+ */
+function sliceRowByGaps(canvas: HTMLCanvasElement, expectedCount: number, y0 = 0, y1 = canvas.height): HTMLCanvasElement[] {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return [];
+  const { width } = canvas;
+  const height = Math.max(1, y1 - y0);
+  const { data } = ctx.getImageData(0, y0, width, height);
+  const occupied = new Uint8Array(width);
+  for (let x = 0; x < width; x++) {
+    let hits = 0;
+    for (let y = 0; y < height; y++) {
+      if ((data[(y * width + x) * 4 + 3] ?? 0) >= 180 && ++hits >= 3) { occupied[x] = 1; break; }
+    }
+  }
+  const runs: { x0: number; x1: number }[] = [];
+  let inRun = false;
+  let start = 0;
+  for (let x = 0; x < width; x++) {
+    if (occupied[x] && !inRun) { inRun = true; start = x; }
+    else if (!occupied[x] && inRun) {
+      inRun = false;
+      if (x - start >= 3) runs.push({ x0: start, x1: x });
+    }
+  }
+  if (inRun && width - start >= 3) runs.push({ x0: start, x1: width });
+
+  while (runs.length > expectedCount) {
+    let bestIdx = 0;
+    let bestGap = Infinity;
+    for (let i = 0; i < runs.length - 1; i++) {
+      const gap = (runs[i + 1]?.x0 ?? 0) - (runs[i]?.x1 ?? 0);
+      if (gap < bestGap) { bestGap = gap; bestIdx = i; }
+    }
+    const merged = { x0: runs[bestIdx]!.x0, x1: runs[bestIdx + 1]!.x1 };
+    runs.splice(bestIdx, 2, merged);
+  }
+
+  // Fallback to even cells only if fewer runs than expected were detected.
+  if (runs.length !== expectedCount) {
+    const cellW = Math.floor(width / expectedCount);
+    return Array.from({ length: expectedCount }, (_, i) => {
+      const b = tightBounds(data, width, i * cellW, 0, (i + 1) * cellW, height);
+      return b ? cropCanvas(canvas, b.x, y0 + b.y, b.width, b.height) : document.createElement('canvas');
+    });
+  }
+
+  return runs.map((run) => {
+    const b = tightBounds(data, width, run.x0, 0, run.x1, height);
+    return b ? cropCanvas(canvas, b.x, y0 + b.y, b.width, b.height) : document.createElement('canvas');
+  });
+}
+
+/** Splits a 2-row sheet (`birds-props-sheet.png`) at its largest empty horizontal row gutter. */
+function sliceTwoRowSheet(image: HTMLImageElement, topCount: number, bottomCount: number): [HTMLCanvasElement[], HTMLCanvasElement[]] {
+  const keyed = keyWhiteBackground(image);
+  const ctx = keyed.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return [[], []];
+  const { width, height } = keyed;
+  const { data } = ctx.getImageData(0, 0, width, height);
+  const rowHas = new Uint8Array(height);
+  for (let y = 0; y < height; y++) {
+    const rowOff = y * width;
+    for (let x = 0; x < width; x += 4) {
+      if ((data[(rowOff + x) * 4 + 3] ?? 0) >= 24) { rowHas[y] = 1; break; }
+    }
+  }
+  // Locate the widest empty vertical gap in the middle band (25%..75% height)
+  let bestMid = Math.floor(height / 2);
+  let bestLen = 0;
+  let gapStart = -1;
+  for (let y = Math.floor(height * 0.2); y < Math.floor(height * 0.8); y++) {
+    if (!rowHas[y]) {
+      if (gapStart < 0) gapStart = y;
+    } else if (gapStart >= 0) {
+      const len = y - gapStart;
+      if (len > bestLen) { bestLen = len; bestMid = Math.floor((gapStart + y) / 2); }
+      gapStart = -1;
+    }
+  }
+  return [
+    sliceRowByGaps(keyed, topCount, 0, bestMid),
+    sliceRowByGaps(keyed, bottomCount, bestMid, height),
+  ];
+}
+
+/** Separates the loose small red apple beside the World 1-1 apple tree trunk into its own sprite! */
+function separateLooseRedApple(appleTree: HTMLCanvasElement): { tree: HTMLCanvasElement; apple: HTMLCanvasElement | null } {
+  const w = appleTree.width;
+  const h = appleTree.height;
+  if (w < 32 || h < 32) return { tree: appleTree, apple: null };
+  const copy = cropCanvas(appleTree, 0, 0, w, h);
+  const ctx = copy.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return { tree: copy, apple: null };
+  const rx0 = Math.floor(w * 0.68);
+  const ry0 = Math.floor(h * 0.78);
+  const img = ctx.getImageData(0, 0, w, h);
+  const bounds = tightBounds(img.data, w, rx0, ry0, w, h, 180, 2);
+  if (!bounds || bounds.width > w * 0.24 || bounds.height > h * 0.24) {
+    return { tree: copy, apple: null };
+  }
+  const apple = cropCanvas(copy, bounds.x, bounds.y, bounds.width, bounds.height);
+  // Erase the loose ground apple from the tree sprite so it only appears when it falls!
+  ctx.clearRect(bounds.x - 1, bounds.y - 1, bounds.width + 2, bounds.height + 2);
+  return { tree: copy, apple };
 }
 
 function boundsOf(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) {
@@ -108,7 +297,6 @@ function boundsOf(ctx: CanvasRenderingContext2D, x: number, y: number, width: nu
         }
       }
     }
-    // Ignore isolated 1–2 pixel matte specks at the frame edge.
     if (write <= 2) continue;
     left = Math.min(left, minX); top = Math.min(top, minY); right = Math.max(right, maxX); bottom = Math.max(bottom, maxY);
   }
@@ -123,16 +311,7 @@ function sliceFrames(image: HTMLImageElement, count: number, horizontal: boolean
   const cellHeight = horizontal ? keyed.height : Math.floor(keyed.height / count);
   return Array.from({ length: count }, (_, i) => {
     const item = boundsOf(ctx, horizontal ? i * cellWidth : 0, horizontal ? 0 : i * cellHeight, cellWidth, cellHeight);
-    const frame = document.createElement('canvas');
-    if (!item) return frame;
-    frame.width = item.width;
-    frame.height = item.height;
-    const frameCtx = frame.getContext('2d');
-    if (frameCtx) {
-      frameCtx.imageSmoothingEnabled = false;
-      frameCtx.drawImage(keyed, item.x, item.y, item.width, item.height, 0, 0, item.width, item.height);
-    }
-    return frame;
+    return item ? cropCanvas(keyed, item.x, item.y, item.width, item.height) : document.createElement('canvas');
   });
 }
 
@@ -141,17 +320,60 @@ export function loadCoreAssets(): Promise<GameAssets> {
   loaded = Promise.all([
     loadImage('/sprites/mario-tiles.png'),
     loadImage('/sprites/youssif-sheet.png'),
-  ]).then(([tiles, character]) => {
+    loadImage('/sprites/youssif-dizzy-sheet.png'),
+  ]).then(([tiles, character, dizzy]) => {
     if (!tiles || !character) throw new Error('The core pixel assets could not be loaded.');
     const characterFrames = sliceFrames(character, 6, true);
     if (characterFrames.length !== 6 || characterFrames.some((frame) => !frame.width || !frame.height)) {
       throw new Error('The character sprite sheet could not be prepared.');
     }
-    currentAssets = { tiles, characterFrames, carFrames: [] };
+    const living = currentAssets.living;
+    if (dizzy) living.dizzyFrames = sliceRowByGaps(keyWhiteBackground(dizzy), 2);
+    currentAssets = { tiles, characterFrames, carFrames: currentAssets.carFrames, living };
     prepareBiomeTiles(tiles);
+    void loadLivingAssets();
     return currentAssets;
   });
   return loaded;
+}
+
+/** Loads and auto-slices all 8 environmental sprite sheets cleanly in parallel. */
+export function loadLivingAssets(): Promise<LivingAssets> {
+  if (livingPromise) return livingPromise;
+  livingPromise = Promise.all([
+    loadImage('/sprites/orange-cat-sheet.png'),
+    loadImage('/sprites/owl-sheet.png'),
+    loadImage('/sprites/birds-props-sheet.png'),
+    loadImage('/sprites/world1-props-sheet.png'),
+    loadImage('/sprites/world2-props-sheet.png'),
+    loadImage('/sprites/world3-props-sheet.png'),
+    loadImage('/sprites/world4-props-sheet.png'),
+    loadImage('/sprites/world5-props-sheet.png'),
+  ]).then(([cat, owl, birdsProps, w1, w2, w3, w4, w5]) => {
+    const l = currentAssets.living;
+    if (cat) l.catFrames = sliceRowByGaps(keyWhiteBackground(cat), 4);
+    if (owl) l.owlFrames = sliceRowByGaps(keyWhiteBackground(owl), 2);
+    if (birdsProps) {
+      const [birds, props] = sliceTwoRowSheet(birdsProps, 3, 4);
+      l.birdFrames = birds;
+      l.commonProps = props;
+    }
+    if (w1) {
+      const props = sliceRowByGaps(keyWhiteBackground(w1), 5);
+      if (props[2]) {
+        const separated = separateLooseRedApple(props[2]);
+        props[2] = separated.tree;
+        l.redApple = separated.apple;
+      }
+      l.world1Props = props;
+    }
+    if (w2) l.world2Props = sliceRowByGaps(keyWhiteBackground(w2), 5);
+    if (w3) l.world3Props = sliceRowByGaps(keyWhiteBackground(w3), 5);
+    if (w4) l.world4Props = sliceRowByGaps(keyWhiteBackground(w4), 5);
+    if (w5) l.world5Props = sliceRowByGaps(keyWhiteBackground(w5), 5);
+    return l;
+  });
+  return livingPromise;
 }
 
 export function loadCarAssets(): Promise<HTMLCanvasElement[]> {
@@ -164,7 +386,6 @@ export function loadCarAssets(): Promise<HTMLCanvasElement[]> {
 }
 
 type Ramp = readonly [string, string, string];
-/** Luminance ramps: authentic Mario shading, re-lit in each biome's own palette. */
 const BIOME_RAMPS: Record<string, Ramp> = {
   'engine-room': ['#08141C', '#1E4E5E', '#6FB9BC'],
   underground: ['#0A1014', '#22453A', '#5FA37E'],
@@ -176,7 +397,6 @@ const biomeSheets = new Map<string, HTMLCanvasElement>();
 type RGB = [number, number, number];
 const hexToRgb = (value: string): RGB => [parseInt(value.slice(1, 3), 16), parseInt(value.slice(3, 5), 16), parseInt(value.slice(5, 7), 16)];
 
-/** Pre-renders palette-mapped tile sheets once, at load, straight from the atlas pixels. */
 function prepareBiomeTiles(tiles: HTMLImageElement) {
   for (const [biome, ramp] of Object.entries(BIOME_RAMPS)) {
     const rgb = ramp.map(hexToRgb) as [RGB, RGB, RGB];

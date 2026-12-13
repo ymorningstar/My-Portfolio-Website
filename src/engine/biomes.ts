@@ -1,9 +1,10 @@
 import type { Landmark, WorldLevel } from '../data/levels';
+import type { Locale } from '../data/types';
 import { drawCar, drawChest, drawPipe } from './sprites';
 import { drawTile } from './assetLoader';
 import { drawBiomeDetails } from './biome-details';
 import { drawCelestial, drawCloudLayer, drawSkyGradient } from './celestial';
-import { drawBackdrop } from './scenery';
+import { drawBackdrop, drawStreetlamps } from './scenery';
 import { drawCityLandmark, drawTowerLandmark } from './structures';
 import { drawFlora, drawShadedTree } from './flora';
 
@@ -18,43 +19,101 @@ const hash = (n: number) => {
   return v - Math.floor(v);
 };
 
-/** Giza limestone: stepped courses, sunlit west face, shaded east face, haze behind. */
+/** Multi-tone stepped Giza Plateau pyramids: warm sunrise peach-gold left face & shaded umber-terracotta right face. */
 function drawPyramid(ctx: Ctx, item: Landmark, x: number) {
   const baseY = item.y + item.height;
   const apexX = x + item.width * 0.5;
   const apexY = item.y;
-  // A second, hazed pyramid further out on the plateau gives the scene real depth.
-  const fw = item.width * 0.46, fh = item.height * 0.52, fx = x + item.width * 0.62;
-  ctx.fillStyle = '#E2C69C';
-  ctx.beginPath(); ctx.moveTo(px(fx), px(baseY)); ctx.lineTo(px(fx + fw * 0.5), px(baseY - fh)); ctx.lineTo(px(fx + fw), px(baseY)); ctx.fill();
-  ctx.fillStyle = '#D3B189';
-  ctx.beginPath(); ctx.moveTo(px(fx + fw * 0.5), px(baseY - fh)); ctx.lineTo(px(fx + fw), px(baseY)); ctx.lineTo(px(fx + fw * 0.52), px(baseY)); ctx.fill();
-  fill(ctx, 'rgba(96, 66, 40, 0.2)', x - 14, baseY - 3, item.width + 28, 5);
-  // Each course is its own stone band: the silhouette steps like real pixel art.
-  const rows = 24;
+
+  // Companion distant pyramids (Khafre & Menkaure) stepped in warm sunrise rose-gold haze
+  const drawCompanion = (cx: number, w: number, h: number, lit: string, shade: string, rim: string) => {
+    const steps = 14;
+    const sh = h / steps;
+    for (let r = 0; r < steps; r++) {
+      const y = baseY - h + r * sh;
+      const half = ((r + 1) / steps) * (w / 2);
+      fill(ctx, lit, cx - half, y, half, sh + 0.5);
+      fill(ctx, shade, cx, y, half, sh + 0.5);
+      fill(ctx, rim, cx - half, y, Math.max(2, half * 0.25), 1);
+    }
+  };
+  drawCompanion(x + item.width * 0.9, item.width * 0.52, item.height * 0.62, '#ECC08E', '#C9906A', '#FFE3B0');
+  drawCompanion(x + item.width * 0.1, item.width * 0.34, item.height * 0.42, '#E5B488', '#BE8566', '#FFD9A3');
+
+  // Ground contact shadow
+  fill(ctx, 'rgba(92, 54, 34, 0.24)', x - 14, baseY - 3, item.width + 28, 5);
+
+  // Great Pyramid: 28 crisp stepped limestone courses bathed in sunrise peach-gold
+  const rows = 28;
   const rowH = item.height / rows;
   for (let r = 0; r < rows; r++) {
     const y = apexY + r * rowH;
     const half = ((r + 1) / rows) * item.width * 0.5;
     const left = apexX - half;
-    const lip = r % 4 === 0;
-    fill(ctx, lip ? '#E9C48D' : '#F0D09C', left, y, half, rowH);
-    fill(ctx, lip ? '#BE9257' : '#C89D64', apexX, y, half, rowH);
-    fill(ctx, 'rgba(255, 240, 205, 0.45)', left, y, half * 0.55, 1);
-    fill(ctx, 'rgba(112, 76, 40, 0.26)', left, y + rowH - 1, half * 2, 1);
-    for (let j = left + 10 + (r % 2) * 9; j < apexX + half - 6; j += 20) {
-      fill(ctx, j < apexX ? 'rgba(150, 108, 62, 0.32)' : 'rgba(96, 62, 30, 0.32)', j, y + 1, 1, rowH - 2);
+    const band = r % 3;
+    const leftColor = band === 0 ? '#F9DAA0' : band === 1 ? '#F2C98A' : '#EABB78';
+    const rightColor = band === 0 ? '#C78A58' : band === 1 ? '#B87B4C' : '#A96F44';
+    fill(ctx, leftColor, left, y, half, rowH + 0.5);
+    fill(ctx, rightColor, apexX, y, half, rowH + 0.5);
+    // Warm sunrise catchlight along the upper-left step edge
+    fill(ctx, '#FFF0C8', left, y, Math.max(2, half * 0.48), 1);
+    fill(ctx, 'rgba(255, 232, 182, 0.45)', left, y, 2, rowH);
+    // Horizontal limestone course shadow seam
+    fill(ctx, 'rgba(104, 62, 34, 0.28)', left, y + rowH - 1, half * 2, 1);
+    // Staggered vertical stone masonry joints
+    for (let j = left + 10 + (r % 2) * 10; j < apexX + half - 6; j += 20) {
+      fill(ctx, j < apexX ? 'rgba(154, 102, 58, 0.34)' : 'rgba(84, 48, 28, 0.34)', j, y + 1, 1, Math.max(1, rowH - 2));
     }
   }
-  fill(ctx, 'rgba(96, 64, 34, 0.35)', apexX - 1, apexY + 5, 2, item.height - 5);
-  fill(ctx, '#F8E3B4', apexX - 3, apexY, 6, 5);
-  fill(ctx, '#FFF6DC', apexX - 3, apexY, 2, 5);
+  // Crisp central ridge shadow & gilded capstone (pyramidion)
+  fill(ctx, 'rgba(94, 54, 30, 0.38)', apexX - 1, apexY + 6, 2, item.height - 6);
+  fill(ctx, '#FFE9A8', apexX - 4, apexY, 8, 6);
+  fill(ctx, '#FFF9E2', apexX - 4, apexY, 3, 6);
+}
+
+/** Grand Budapest / Royal Twilight symmetrical palace landmark for World 1-4. */
+function drawMuseumPalace(ctx: Ctx, item: Landmark, x: number, time: number) {
+  const base = item.y + item.height;
+  const w = item.width;
+  const h = item.height;
+  // Stepped mansard roof & crown pediment
+  fill(ctx, '#473054', x + 28, item.y + 10, w - 56, 24);
+  fill(ctx, '#684874', x + 32, item.y + 12, w - 64, 4);
+  fill(ctx, '#E5BC5E', x + 24, item.y + 32, w - 48, 4);
+  // Central clock / cupola gable
+  fill(ctx, '#5A3D64', x + w / 2 - 28, item.y - 6, 56, 38);
+  fill(ctx, '#E5BC5E', x + w / 2 - 30, item.y - 8, 60, 3);
+  fill(ctx, '#FFF0B8', x + w / 2 - 10, item.y + 4, 20, 18);
+  fill(ctx, '#2E1E3C', x + w / 2 - 7, item.y + 7, 14, 12);
+  // Main palatial facade with sunlit left rim and shaded right wing
+  fill(ctx, item.color ?? '#6A4A6E', x + 16, item.y + 36, w - 32, h - 36);
+  fill(ctx, '#8F6A8C', x + 16, item.y + 36, 5, h - 36);
+  fill(ctx, '#452E4D', x + w - 26, item.y + 36, 10, h - 36);
+  // Decorative gold belt courses
+  fill(ctx, '#E5BC5E', x + 12, item.y + 36, w - 24, 3);
+  fill(ctx, '#C9A64B', x + 16, item.y + 112, w - 32, 3);
+  fill(ctx, '#E5BC5E', x + 10, base - 16, w - 20, 4);
+  // Two rows of arched warm-lit windows
+  for (const wy of [item.y + 52, item.y + 132]) {
+    for (let i = 0; i < 6; i++) {
+      const wx = x + 32 + i * ((w - 84) / 5);
+      const glow = 0.78 + 0.22 * Math.sin(time * 1.4 + i + wy);
+      fill(ctx, '#281B38', wx - 2, wy - 2, 20, 44);
+      ctx.globalAlpha = glow;
+      fill(ctx, '#FFE296', wx, wy + 2, 16, 38);
+      fill(ctx, '#FFF7D4', wx + 2, wy + 4, 5, 14);
+      ctx.globalAlpha = 1;
+      fill(ctx, '#4A325C', wx + 7, wy, 2, 40);
+      fill(ctx, '#4A325C', wx, wy + 18, 16, 2);
+      fill(ctx, '#E5BC5E', wx - 3, wy + 40, 22, 3);
+    }
+  }
 }
 
 /** Midground landmarks only: celestial bodies and clouds have their own layers. */
-function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, playerX: number) {
+function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, chestOpen: number) {
   const x = item.x - cameraX;
-  const near = x + item.width >= -220 && x <= ctx.canvas.width + 220;
+  const near = x + item.width >= -240 && x <= ctx.canvas.width + 240;
   if (!near) return;
   switch (item.kind) {
     case 'sun': case 'moon': case 'star': case 'cloud': case 'car': break;
@@ -67,20 +126,11 @@ function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, p
         const mx = x + i * item.width * 0.24;
         ctx.fillStyle = i % 2 ? '#394A50' : item.color ?? '#49666A';
         ctx.beginPath(); ctx.moveTo(px(mx), px(item.y + item.height)); ctx.lineTo(px(mx + item.width * 0.16), px(item.y + 10 + hash(i) * 44)); ctx.lineTo(px(mx + item.width * 0.34), px(item.y + item.height)); ctx.fill();
-        ctx.fillStyle = 'rgba(255, 215, 170, 0.16)';
+        ctx.fillStyle = 'rgba(255, 215, 170, 0.18)';
         ctx.beginPath(); ctx.moveTo(px(mx + item.width * 0.16), px(item.y + 10 + hash(i) * 44)); ctx.lineTo(px(mx + item.width * 0.2), px(item.y + item.height)); ctx.lineTo(px(mx + item.width * 0.12), px(item.y + item.height)); ctx.fill();
       }
       break;
-    case 'museum':
-      fill(ctx, item.color ?? '#C66E72', x + 26, item.y + 50, item.width - 52, item.height - 50);
-      fill(ctx, '#E4B66D', x + 12, item.y + 38, item.width - 24, 16);
-      fill(ctx, '#533650', x, item.y + 25, item.width, 13);
-      fill(ctx, '#8A5F70', x + 26, item.y + 50, 4, item.height - 50);
-      for (let i = 0; i < 5; i++) {
-        fill(ctx, '#F1D49C', x + 42 + i * (item.width - 80) / 4, item.y + 82, 12, 44);
-        fill(ctx, '#493252', x + 43 + i * (item.width - 80) / 4, item.y + 80, 10, 8);
-      }
-      break;
+    case 'museum': drawMuseumPalace(ctx, item, x, time); break;
     case 'neural':
       for (let i = 0; i < 13; i++) {
         const nx = x + hash(item.x + i) * item.width;
@@ -100,8 +150,7 @@ function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, p
       }
       break;
     case 'chest': {
-      const open = Math.max(0, Math.min(1, 1 - Math.abs(playerX - item.x - item.width / 2) / 190));
-      drawChest(ctx, x, item.y, item.width, item.height, open, time);
+      drawChest(ctx, x, item.y, item.width, item.height, chestOpen, time);
       break;
     }
     case 'portal': {
@@ -126,12 +175,13 @@ function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, p
       }
       break;
     case 'cinema':
-      fill(ctx, '#493545', x + 18, item.y + 25, item.width - 36, item.height - 25);
-      fill(ctx, '#BC8A58', x + 8, item.y + 16, item.width - 16, 12);
-      fill(ctx, '#30263E', x, item.y + 8, item.width, 10);
-      fill(ctx, '#FFE0A0', x + 44, item.y + 59, item.width - 88, 80);
-      fill(ctx, '#271F30', x + 52, item.y + 68, item.width - 104, 64);
-      fill(ctx, '#F5C867', x + item.width / 2 - 2, item.y + 54, 4, 10);
+      fill(ctx, '#493545', x + 16, item.y + 22, item.width - 32, item.height - 22);
+      fill(ctx, '#6E4F5E', x + 16, item.y + 22, 4, item.height - 22);
+      fill(ctx, '#C89554', x + 8, item.y + 14, item.width - 16, 10);
+      fill(ctx, '#30263E', x, item.y + 6, item.width, 10);
+      fill(ctx, '#FFE0A0', x + 42, item.y + 54, item.width - 84, 84);
+      fill(ctx, '#271F30', x + 50, item.y + 62, item.width - 100, 68);
+      fill(ctx, '#F5C867', x + item.width / 2 - 2, item.y + 48, 4, 10);
       break;
     case 'books':
       ['#A9573B', '#D09A48', '#52716B', '#683B56', '#C6B06A'].forEach((color, i) => {
@@ -140,23 +190,62 @@ function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, p
       });
       break;
     case 'knight': {
-      fill(ctx, '#514332', x - 16, item.y + item.height - 18, item.width + 32, 18);
-      fill(ctx, '#786443', x - 8, item.y + item.height - 13, item.width + 16, 8);
-      fill(ctx, '#916D34', x + 9, item.y + 72, 28, 28);
-      fill(ctx, item.color ?? '#D6AD53', x + 13, item.y + 24, 24, 56);
-      fill(ctx, item.color ?? '#D6AD53', x + 9, item.y + 13, 29, 34);
-      fill(ctx, '#E6C76F', x + 18, item.y + 7, 15, 18);
-      fill(ctx, '#F7E6A7', x + 29, item.y + 12, 5, 4);
-      fill(ctx, '#FFF1B4', x + 40 + Math.sin(time * 2 + item.x) * 3, item.y + 15, 2, 2);
+      // Prominent carved stone pedestal + unmistakable pixel Golden Chess Knight silhouette + warm sparkles
+      const baseY = item.y + item.height;
+      const cx = x + item.width / 2;
+      const gleam = 0.55 + 0.45 * Math.sin(time * 3.1 + item.x);
+      // Soft golden aura around the knight statue
+      const aura = ctx.createRadialGradient(cx, item.y + 42, 4, cx, item.y + 42, 48);
+      aura.addColorStop(0, `rgba(255, 224, 128, ${0.26 * gleam})`);
+      aura.addColorStop(1, 'rgba(255, 224, 128, 0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(px(cx - 48), px(item.y - 6), 96, 96);
+      // Ground shadow & stepped marble-stone pedestal
+      fill(ctx, 'rgba(12, 10, 16, 0.4)', cx - 36, baseY - 4, 72, 4);
+      fill(ctx, '#312A24', cx - 32, baseY - 20, 64, 20);
+      fill(ctx, '#5C4F3E', cx - 28, baseY - 18, 56, 4);
+      fill(ctx, '#473D32', cx - 24, baseY - 44, 48, 24);
+      fill(ctx, '#73634C', cx - 22, baseY - 42, 10, 20);
+      fill(ctx, '#D4AC4E', cx - 26, baseY - 48, 52, 5);
+      fill(ctx, '#FFF0B4', cx - 26, baseY - 48, 52, 2);
+      // Golden Knight chess piece (base collar, arched neck, mane crest, curved snout, ear & eye)
+      const ky = baseY - 48;
+      fill(ctx, '#8A6326', cx - 18, ky - 8, 36, 8);
+      fill(ctx, '#D6AD53', cx - 15, ky - 14, 30, 6);
+      fill(ctx, '#8A6326', cx - 12, ky - 46, 26, 32); // dark gold backing
+      fill(ctx, '#E0B758', cx - 10, ky - 48, 22, 34); // torso & arched neck
+      fill(ctx, '#F7DC88', cx - 8, ky - 48, 8, 28);   // sunlit chest/neck highlight
+      fill(ctx, '#B38534', cx + 6, ky - 56, 9, 40);   // flowing mane crest on back
+      fill(ctx, '#F2CE72', cx + 10, ky - 52, 4, 30);  // mane glint
+      // Horse head & forward-facing snout (left-facing classic chess knight silhouette)
+      fill(ctx, '#E0B758', cx - 20, ky - 62, 32, 18);
+      fill(ctx, '#F7DC88', cx - 18, ky - 60, 14, 8);
+      fill(ctx, '#D6AD53', cx - 24, ky - 54, 12, 11); // muzzle / snout
+      fill(ctx, '#8A6326', cx - 24, ky - 45, 10, 3);  // jaw shadow
+      // Pointed ears & dark glint eye
+      fill(ctx, '#E0B758', cx - 4, ky - 70, 7, 10);
+      fill(ctx, '#FFF0B4', cx - 3, ky - 69, 3, 6);
+      fill(ctx, '#3B2816', cx - 12, ky - 56, 3, 3);
+      fill(ctx, '#FFF9DE', cx - 12, ky - 56, 1, 1);
+      // Periodic 4-point golden pixel sparkles around the Knight's crown
+      const sparkAlpha = Math.max(0, Math.sin(time * 3.8));
+      if (sparkAlpha > 0.15) {
+        ctx.globalAlpha = sparkAlpha;
+        fill(ctx, '#FFF8D6', cx - 22, ky - 68, 8, 2);
+        fill(ctx, '#FFF8D6', cx - 19, ky - 71, 2, 8);
+        fill(ctx, '#FFE48E', cx + 14, ky - 58, 6, 2);
+        fill(ctx, '#FFE48E', cx + 16, ky - 60, 2, 6);
+        ctx.globalAlpha = 1;
+      }
       break;
     }
     case 'flags': {
       const colors = [['#D83B3B', '#FFF4E0', '#263E87'], ['#13864E', '#FFF4E0', '#C93434'], ['#E3B52F', '#BD3434', '#24549C'], ['#191919', '#E13838', '#E8D264']];
       colors.forEach((stripe, i) => {
-        const fx = x + i * 46;
-        fill(ctx, '#6B4934', fx, item.y, 3, item.height);
-        stripe.forEach((color, j) => fill(ctx, color, fx + 3, item.y + j * 10, 32, 10));
-        fill(ctx, '#E7C774', fx + 11, item.y + item.height - 9, 16, 3);
+        const fx = x + i * 76;
+        fill(ctx, '#6B4934', fx, item.y, 4, item.height);
+        stripe.forEach((color, j) => fill(ctx, color, fx + 4, item.y + j * 10, 34, 10));
+        fill(ctx, '#E7C774', fx + 12, item.y + item.height - 9, 16, 3);
       });
       break;
     }
@@ -164,7 +253,7 @@ function drawLandmark(ctx: Ctx, item: Landmark, cameraX: number, time: number, p
   }
 }
 
-/** Palette-mapped Mario terrain plus the origin's tiled hills and bushes. */
+/** Palette-mapped Mario terrain plus the origin's tiled shrubs. */
 function drawTerrain(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, height: number, time: number) {
   const groundScreenY = level.groundY;
   const biome = level.id === 'origin' ? undefined : level.id;
@@ -185,8 +274,6 @@ function drawTerrain(ctx: Ctx, level: WorldLevel, cameraX: number, width: number
     if (worldX % 160 === 0) fill(ctx, level.palette.groundTop, x + 5, groundScreenY + 30, 3, 3);
   }
   if (level.id === 'origin') {
-    // Ground-locked Mario shrubs: complete clusters only, flush on the grass line.
-    // No floating hill strips, no half-tile bush edges clipped along the terrain.
     const first = Math.floor(cameraX / 16) - 1;
     const last = Math.ceil((cameraX + width) / 16) + 1;
     for (let i = first; i <= last; i++) {
@@ -197,30 +284,46 @@ function drawTerrain(ctx: Ctx, level: WorldLevel, cameraX: number, width: number
   }
 }
 
-/** A grounded, restrained parking apron under the three unscaled-ratio car PNGs. */
-function drawGarage(ctx: Ctx, cameraX: number, groundY: number) {
-  const x = 2180 - cameraX;
-  fill(ctx, '#201F20', x, groundY - 15, 960, 15);
-  fill(ctx, '#444044', x, groundY - 15, 960, 2);
-  fill(ctx, '#C7B58C', x, groundY - 15, 960, 1);
-  for (let bay = 0; bay < 4; bay++) {
-    const bx = x + 55 + bay * 300;
-    fill(ctx, '#8E805F', bx, groundY - 5, 54, 2);
+/** A grounded parking apron anchored dynamically under the three car landmarks. */
+function drawGarage(ctx: Ctx, level: WorldLevel, cameraX: number, groundY: number) {
+  const cars = level.landmarks.filter((item) => item.kind === 'car');
+  if (!cars.length) return;
+  const first = cars[0]!;
+  const last = cars[cars.length - 1]!;
+  const apronX = first.x - 80;
+  const apronW = (last.x + last.width + 80) - apronX;
+  const x = apronX - cameraX;
+  fill(ctx, '#201F20', x, groundY - 15, apronW, 15);
+  fill(ctx, '#444044', x, groundY - 15, apronW, 2);
+  fill(ctx, '#C7B58C', x, groundY - 15, apronW, 1);
+  for (const car of cars) {
+    fill(ctx, '#8E805F', car.x + car.width / 2 - 28 - cameraX, groundY - 5, 56, 2);
   }
 }
 
-/** Back-to-front: sky → celestial → skyline → clouds → landmarks → terrain → flora → set-pieces. */
-export function drawBiome(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, height: number, time: number, flagProgress = 0, playerX = 0) {
+/** Back-to-front: sky → celestial → skyline → clouds → landmarks → terrain → flora → streetlamps → set-pieces. */
+export function drawBiome(
+  ctx: Ctx,
+  level: WorldLevel,
+  cameraX: number,
+  width: number,
+  height: number,
+  time: number,
+  flagProgress = 0,
+  chestOpen = 0,
+  locale: Locale = 'en',
+) {
   ctx.imageSmoothingEnabled = false;
   drawSkyGradient(ctx, level, width, height);
   drawCelestial(ctx, level, cameraX, width, height, time);
   drawBackdrop(ctx, level, cameraX, width, height, time);
   drawCloudLayer(ctx, level, cameraX, width, time);
-  for (const landmark of level.landmarks) drawLandmark(ctx, landmark, cameraX, time, playerX);
+  for (const landmark of level.landmarks) drawLandmark(ctx, landmark, cameraX, time, chestOpen);
   drawTerrain(ctx, level, cameraX, width, height, time);
   drawFlora(ctx, level, cameraX, width, time);
-  if (level.id === 'beyond') drawGarage(ctx, cameraX, level.groundY);
-  drawBiomeDetails(ctx, level, cameraX, width, flagProgress);
+  drawStreetlamps(ctx, level, cameraX, width, time);
+  if (level.id === 'beyond') drawGarage(ctx, level, cameraX, level.groundY);
+  drawBiomeDetails(ctx, level, cameraX, width, time, flagProgress, locale);
   for (const landmark of level.landmarks) {
     if (landmark.kind !== 'car') continue;
     const x = landmark.x - cameraX;
@@ -229,6 +332,5 @@ export function drawBiome(ctx: Ctx, level: WorldLevel, cameraX: number, width: n
   }
   for (const pipe of level.pipes) drawPipe(ctx, pipe.x - cameraX, pipe.y, pipe.width, pipe.height, level.id === 'underground');
   if (level.entryPipe) drawPipe(ctx, level.entryPipe.x - cameraX, level.entryPipe.y, level.entryPipe.width, level.entryPipe.height, level.id === 'underground');
-  // A grounded shadow line keeps the grass edge readable in every palette.
   fill(ctx, 'rgba(16, 18, 23, 0.4)', 0, level.groundY - 1, width, 2);
 }

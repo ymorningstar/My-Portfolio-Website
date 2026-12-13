@@ -1,0 +1,326 @@
+import type { WorldLevel } from '../data/levels';
+import type { LivingAssets } from './assetLoader';
+import type { SfxName } from './audio';
+
+type Ctx = CanvasRenderingContext2D;
+
+export interface LivingSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  size: number;
+  age: number;
+  life: number;
+  gravity: number;
+  kind: 'pixel' | 'petal' | 'steam' | 'note' | 'popcorn' | 'star' | 'contrail' | 'heart';
+}
+
+export interface LivingPopup {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  age: number;
+  life: number;
+}
+
+export interface CatState {
+  initialized: boolean;
+  x: number;
+  vx: number;
+  facing: -1 | 1;
+  idleTime: number;
+  hopTimer: number;
+}
+
+export interface LateWorldState {
+  cat: CatState;
+  gramophoneTimer: number;
+  popcornTimer: number;
+  easelTimer: number;
+  clapperTriggered: boolean;
+  trophyFlashAt: number;
+}
+
+export interface LivingHelpers {
+  drawGrounded: (ctx: Ctx, img: HTMLCanvasElement | undefined | null, centerX: number, groundY: number, targetH: number, flipX?: boolean, alpha?: number) => void;
+  drawOwlOnLamp: (ctx: Ctx, owlFrames: HTMLCanvasElement[], lampCenterX: number, capTopY: number, cameraX: number, width: number, time: number, seed: number) => void;
+  emit: (p: Omit<LivingSpark, 'age'>) => void;
+  popup: (x: number, y: number, text: string, color?: string) => void;
+  sfx: (name: SfxName) => void;
+}
+
+const px = (n: number) => Math.round(n);
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const onScreen = (x: number, w: number, viewW: number, pad = 220) => x + w >= -pad && x <= viewW + pad;
+
+export function createLateWorldState(): LateWorldState {
+  return {
+    cat: { initialized: false, x: 86, vx: 0, facing: 1, idleTime: 0, hopTimer: 0 },
+    gramophoneTimer: 0,
+    popcornTimer: 0,
+    easelTimer: 0,
+    clapperTriggered: false,
+    trophyFlashAt: -10,
+  };
+}
+
+/** Updates stateful World 1-4 & 1-5 interactions (gramophone, easel, trophy, popcorn, clapperboard, orange cat AI). */
+export function updateLateWorlds(
+  state: LateWorldState,
+  worldId: WorldLevel['id'],
+  dt: number,
+  time: number,
+  playerX: number,
+  playerFacing: -1 | 1,
+  playerVx: number,
+  helpers: LivingHelpers,
+) {
+  if (worldId === 'showcase') {
+    // Marble pedestal golden trophy star-shine flash on proximity
+    if (Math.abs(playerX - 2120) < 150 && time - state.trophyFlashAt > 2.2) {
+      state.trophyFlashAt = time;
+      helpers.emit({ x: 2120, y: 404, vx: 0, vy: -8, color: '#FFF8D6', size: 10, life: 0.75, gravity: 0, kind: 'star' });
+      helpers.sfx('kick');
+    }
+    // Artist easel canvas drifting pastel & gold sparkles
+    if (Math.abs(playerX - 3440) < 280) {
+      state.easelTimer += dt;
+      if (state.easelTimer > 0.24) {
+        state.easelTimer = 0;
+        const colors = ['#FFE28A', '#F9A8D4', '#7DD3FC', '#FFF7D6'];
+        const c = colors[Math.floor(time * 7) % colors.length] ?? '#FFE28A';
+        helpers.emit({
+          x: 3440 + (Math.sin(time * 5.3) * 26),
+          y: 416 + (Math.cos(time * 3.1) * 14),
+          vx: (Math.sin(time * 2.7) * 10),
+          vy: -22 - (time % 1) * 12,
+          color: c,
+          size: 3,
+          life: 1.4,
+          gravity: -4,
+          kind: 'pixel',
+        });
+      }
+    }
+    // Vintage brass gramophone releases floating golden musical notes on pass
+    if (Math.abs(playerX - 4740) < 210) {
+      state.gramophoneTimer += dt;
+      if (state.gramophoneTimer > 0.55) {
+        state.gramophoneTimer = 0;
+        helpers.emit({
+          x: 4722,
+          y: 404,
+          vx: -10 + Math.sin(time * 4) * 8,
+          vy: -32,
+          color: '#FFE38A',
+          size: 6,
+          life: 2.0,
+          gravity: 0,
+          kind: 'note',
+        });
+      }
+    }
+    return;
+  }
+
+  if (worldId === 'beyond') {
+    // Orange ginger cat companion AI: follows ~54px behind Youssif, sits & licks paw when idle
+    const cat = state.cat;
+    if (cat.hopTimer > 0) cat.hopTimer = Math.max(0, cat.hopTimer - dt);
+    if (!cat.initialized || Math.abs(cat.x - playerX) > 460) {
+      cat.initialized = true;
+      cat.x = Math.max(48, playerX - playerFacing * 56);
+      cat.vx = 0;
+      cat.facing = playerFacing;
+      cat.idleTime = 0;
+    }
+    const desiredX = Math.max(44, playerX - playerFacing * 56);
+    const diff = desiredX - cat.x;
+    const playerMoving = Math.abs(playerVx) > 12;
+    if (Math.abs(diff) > (playerMoving ? 8 : 6)) {
+      const speed = Math.min(248, Math.max(115, Math.abs(diff) * 3.2));
+      const dir = Math.sign(diff) as -1 | 1;
+      const step = Math.min(Math.abs(diff), speed * dt);
+      cat.x += dir * step;
+      cat.vx = dir * (step / Math.max(dt, 0.001));
+      cat.facing = dir;
+      cat.idleTime = 0;
+    } else {
+      cat.vx = 0;
+      cat.facing = playerFacing;
+      cat.idleTime += dt;
+    }
+
+    // Cinema popcorn cart: pops crisp white pixel kernels when Youssif passes
+    if (Math.abs(playerX - 1740) < 240) {
+      state.popcornTimer += dt;
+      if (state.popcornTimer > 0.16) {
+        state.popcornTimer = 0;
+        helpers.emit({
+          x: 1740 + (Math.sin(time * 13) * 18),
+          y: 432,
+          vx: Math.sin(time * 19) * 28,
+          vy: -76 - (Math.abs(Math.cos(time * 11)) * 38),
+          color: '#FFFDF0',
+          size: 4,
+          life: 0.72,
+          gravity: 240,
+          kind: 'popcorn',
+        });
+      }
+    }
+
+    // Director's chair & clapperboard: crisp "ACTION!" blip when Youssif walks by
+    if (!state.clapperTriggered && Math.abs(playerX - 2200) < 115) {
+      state.clapperTriggered = true;
+      helpers.popup(2224, 412, 'ACTION!', '#FFE49B');
+      helpers.sfx('kick');
+    }
+  }
+}
+
+/** Renders World 1-4 (Showcase) & World 1-5 (Beyond) grounded props and interactive visual layers. */
+export function drawLateWorldProps(
+  ctx: Ctx,
+  level: WorldLevel,
+  assets: LivingAssets,
+  state: LateWorldState,
+  cameraX: number,
+  width: number,
+  time: number,
+  playerX: number,
+  helpers: LivingHelpers,
+) {
+  const gY = level.groundY;
+
+  if (level.id === 'showcase') {
+    const [stanchions, trophy, uplight, easel, gramophone] = assets.world4Props;
+    // Gold velvet rope stanchions flanking the main Arcade Project Gates
+    for (const sx of [965, 1315, 2265, 2615, 3565, 3915]) {
+      const screenX = sx - cameraX;
+      if (onScreen(screenX - 40, 80, width)) {
+        helpers.drawGrounded(ctx, stanchions, screenX, gY, 68);
+      }
+    }
+    // Brass floor uplights casting brightening golden volumetric cones onto the gallery
+    for (const ux of [1415, 2715, 4015, 5315]) {
+      const screenX = ux - cameraX;
+      if (!onScreen(screenX - 60, 140, width)) continue;
+      const prox = clamp01(1 - Math.abs(playerX - ux) / 280);
+      const beamAlpha = 0.08 + prox * 0.16;
+      const beam = ctx.createLinearGradient(screenX, gY - 30, screenX + 58, gY - 175);
+      beam.addColorStop(0, `rgba(255, 232, 152, ${beamAlpha})`);
+      beam.addColorStop(1, 'rgba(255, 232, 152, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(px(screenX - 2), px(gY - 34));
+      ctx.lineTo(px(screenX + 12), px(gY - 22));
+      ctx.lineTo(px(screenX + 94), px(gY - 178));
+      ctx.lineTo(px(screenX + 26), px(gY - 196));
+      ctx.closePath();
+      ctx.fill();
+      helpers.drawGrounded(ctx, uplight, screenX, gY, 58);
+    }
+    // Marble pedestal golden trophy with crisp 4-point pixel shine
+    const trophyX = 2120 - cameraX;
+    if (onScreen(trophyX - 50, 100, width)) {
+      helpers.drawGrounded(ctx, trophy, trophyX, gY, 134);
+      const pulse = 0.4 + 0.6 * Math.abs(Math.sin(time * 3.1));
+      const glintBoost = time - state.trophyFlashAt < 0.9 ? 1 : 0.45 * pulse;
+      ctx.globalAlpha = glintBoost;
+      ctx.fillStyle = '#FFF9D8';
+      ctx.fillRect(px(trophyX - 10), px(gY - 116), 12, 2);
+      ctx.fillRect(px(trophyX - 5), px(gY - 121), 2, 12);
+      ctx.globalAlpha = 1;
+    }
+    // Artist easel canvas
+    const easelX = 3440 - cameraX;
+    if (onScreen(easelX - 60, 120, width)) {
+      helpers.drawGrounded(ctx, easel, easelX, gY, 148);
+    }
+    // Vintage brass gramophone (subtly vibrates as Youssif walks past!)
+    const gramX = 4740 - cameraX;
+    if (onScreen(gramX - 60, 120, width)) {
+      const active = Math.abs(playerX - 4740) < 210;
+      const wobble = active ? Math.sin(time * 28) * 1.4 : 0;
+      helpers.drawGrounded(ctx, gramophone, gramX + wobble, gY, 132);
+    }
+    return;
+  }
+
+  if (level.id === 'beyond') {
+    const [popcornCart, directorChair, gasPump, violinCase, catBed] = assets.world5Props;
+    // Open violin case right beside the Violin Grove spot
+    const vcX = 1155 - cameraX;
+    if (onScreen(vcX - 60, 120, width)) {
+      helpers.drawGrounded(ctx, violinCase, vcX, gY, 56);
+    }
+    // Cinema popcorn cart
+    const popX = 1740 - cameraX;
+    if (onScreen(popX - 60, 120, width)) {
+      helpers.drawGrounded(ctx, popcornCart, popX, gY, 134);
+    }
+    // Director's chair & clapperboard
+    const dirX = 2200 - cameraX;
+    if (onScreen(dirX - 60, 120, width)) {
+      helpers.drawGrounded(ctx, directorChair, dirX, gY, 96);
+    }
+    // Retro 1960s red gas pump beside the Pixel Garage apron with glowing glass globe halo
+    const pumpX = 4215 - cameraX;
+    if (onScreen(pumpX - 60, 120, width)) {
+      const gx = pumpX;
+      const gy = gY - 128;
+      const pulse = 0.85 + 0.15 * Math.sin(time * 2.4);
+      const halo = ctx.createRadialGradient(gx, gy, 4, gx, gy, 48);
+      halo.addColorStop(0, `rgba(255, 224, 152, ${0.38 * pulse})`);
+      halo.addColorStop(1, 'rgba(255, 224, 152, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(px(gx - 48), px(gy - 48), 96, 96);
+      helpers.drawGrounded(ctx, gasPump, pumpX, gY, 146);
+    }
+    // Cozy woven cat bed & milk bowl warmly placed beside the Final Castle steps
+    const bedX = 6715 - cameraX;
+    if (onScreen(bedX - 60, 120, width)) {
+      helpers.drawGrounded(ctx, catBed, bedX, gY, 46);
+    }
+    // Blinking owls perched flush on twilight streetlamp caps (`offset 460 + i * 760 + 15`)
+    helpers.drawOwlOnLamp(ctx, assets.owlFrames, 1235, gY - 118, cameraX, width, time, 1.3);
+    helpers.drawOwlOnLamp(ctx, assets.owlFrames, 2755, gY - 118, cameraX, width, time, 4.1);
+  }
+}
+
+/** Draws the adorable Orange Ginger Cat companion in World 1-5 (grounded flush on `groundY`). */
+export function drawCatCompanion(
+  ctx: Ctx,
+  assets: LivingAssets,
+  state: LateWorldState,
+  cameraX: number,
+  groundY: number,
+  width: number,
+  time: number,
+  helpers: LivingHelpers,
+) {
+  const frames = assets.catFrames;
+  if (frames.length < 4 || !state.cat.initialized) return;
+  const screenX = state.cat.x - cameraX;
+  if (!onScreen(screenX - 40, 80, width)) return;
+  const moving = Math.abs(state.cat.vx) > 16;
+  let frameIndex = 0;
+  if (moving) {
+    frameIndex = 2 + (Math.floor(time * 9) % 2);
+  } else {
+    // Sit calmly (frame 0), periodically raising & licking its paw (frame 1)!
+    const cycle = state.cat.idleTime % 4.4;
+    frameIndex = cycle > 1.8 && cycle < 3.1 ? 1 : 0;
+  }
+  const targetH = moving ? 44 : 50;
+  const hopOffset = state.cat.hopTimer > 0 ? Math.sin((1 - state.cat.hopTimer / 0.44) * Math.PI) * 26 : 0;
+  const shadowScale = Math.max(0.55, 1 - hopOffset / 52);
+  // Soft ground shadow beneath the cat
+  ctx.fillStyle = `rgba(16, 18, 24, ${(0.28 * shadowScale).toFixed(2)})`;
+  ctx.fillRect(px(screenX - 16 * shadowScale), px(groundY - 2), Math.round(32 * shadowScale), 3);
+  helpers.drawGrounded(ctx, frames[frameIndex], screenX, groundY + 1 - hopOffset, targetH, state.cat.facing < 0);
+}

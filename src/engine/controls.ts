@@ -25,13 +25,15 @@ export function bindSplitControls(element: HTMLElement, handlers: ControlHandler
     if ((event.pointerType === 'mouse' && event.button !== 0) || isInteractive(event.target)) return;
     const bounds = element.getBoundingClientRect();
     pointers.set(event.pointerId, event.clientX < bounds.left + bounds.width / 2 ? -1 : 1);
-    element.setPointerCapture(event.pointerId);
+    try { element.setPointerCapture(event.pointerId); } catch { /* ignore synthetic touch */ }
     syncPointers();
     event.preventDefault();
   };
   const pointerUp = (event: PointerEvent) => {
     pointers.delete(event.pointerId);
-    if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
+    try {
+      if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
+    } catch { /* ignore synthetic touch */ }
     syncPointers();
     syncKeys();
   };

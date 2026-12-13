@@ -1,5 +1,4 @@
 import type { Landmark, WorldLevel } from '../data/levels';
-import { drawTile } from './assetLoader';
 
 type Ctx = CanvasRenderingContext2D;
 const px = (n: number) => Math.round(n);
@@ -14,61 +13,80 @@ const hash = (n: number) => {
 
 /** Multi-stop atmospheric gradient per world; hues follow each fixed palette. */
 const SKY_STOPS: Record<string, readonly (readonly [number, string])[]> = {
-  // 1-1: sunlit azure burning off into a warm desert horizon.
-  origin: [[0, '#2E6BD6'], [0.3, '#4E8BF0'], [0.55, '#7FB3F2'], [0.72, '#B8D5F1'], [0.86, '#F5DDB4'], [1, '#EFC188']],
-  // 1-2: deep luminous midnight indigo, crisp air above a teal horizon.
+  // 1-1: warm Cairo sunrise — periwinkle zenith into rose-pink, apricot-orange, and golden horizon glow.
+  origin: [
+    [0, '#4B74C8'],
+    [0.24, '#8A7AB8'],
+    [0.44, '#C97FA6'],
+    [0.65, '#F39B6D'],
+    [0.83, '#FFD08A'],
+    [1, '#FFE9B8'],
+  ],
+  // 1-2: deep luminous midnight indigo, crisp air above a cyan-teal horizon.
   'engine-room': [[0, '#04081A'], [0.36, '#0A1530'], [0.68, '#112C48'], [1, '#1A4A54']],
-  // 1-3: rich dark-teal NES cavern.
+  // 1-3: rich dark-teal NES cyber vault.
   underground: [[0, '#04090A'], [0.42, '#081416'], [0.76, '#0C1F1E'], [1, '#123029']],
   // 1-4: royal twilight with a low golden bloom over the gallery.
-  showcase: [[0, '#0C0822'], [0.4, '#161038'], [0.72, '#271C50'], [0.9, '#3B2A60'], [1, '#513A6B']],
+  showcase: [[0, '#0C0822'], [0.4, '#161038'], [0.72, '#271C50'], [0.9, '#3D2B62'], [1, '#583E6E']],
   // 1-5: painterly golden hour, sun resting on the ridge.
-  beyond: [[0, '#192544'], [0.3, '#313D69'], [0.52, '#6C5070'], [0.72, '#AE716E'], [0.87, '#E29B6C'], [1, '#F8C998']],
+  beyond: [[0, '#192544'], [0.28, '#343F6E'], [0.5, '#725173'], [0.7, '#B6726D'], [0.86, '#E89B6B'], [1, '#FAD09C']],
 };
 
 export function drawSkyGradient(ctx: Ctx, level: WorldLevel, width: number, height: number) {
   const sky = ctx.createLinearGradient(0, 0, 0, height);
-  for (const [stop, color] of SKY_STOPS[level.id] ?? [[0, level.palette.sky], [1, level.palette.horizon]]) sky.addColorStop(stop, color);
+  for (const [stop, color] of SKY_STOPS[level.id] ?? [[0, level.palette.sky], [1, level.palette.horizon]]) {
+    sky.addColorStop(stop, color);
+  }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, height);
+  // Subtle warm sunrise horizon bloom for World 1-1 so the Cairo skyline glows.
+  if (level.id === 'origin') {
+    const horizonGlow = ctx.createRadialGradient(width * 0.52, height * 0.78, 24, width * 0.52, height * 0.78, width * 0.75);
+    horizonGlow.addColorStop(0, 'rgba(255, 224, 152, 0.28)');
+    horizonGlow.addColorStop(0.55, 'rgba(243, 155, 109, 0.12)');
+    horizonGlow.addColorStop(1, 'rgba(243, 155, 109, 0)');
+    ctx.fillStyle = horizonGlow;
+    ctx.fillRect(0, height * 0.25, width, height * 0.65);
+  }
 }
 
 function ring(ctx: Ctx, cx: number, cy: number, radius: number, color: string, alpha: number) {
-  const halo = ctx.createRadialGradient(cx, cy, radius * 0.55, cx, cy, radius);
+  const halo = ctx.createRadialGradient(cx, cy, radius * 0.45, cx, cy, radius);
   halo.addColorStop(0, `rgba(${color}, ${alpha})`);
   halo.addColorStop(1, `rgba(${color}, 0)`);
   ctx.fillStyle = halo;
   ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 }
 
-/** World 1-1 morning sun: ivory core, golden disc, three bloom rings, slow light rays. */
+/** World 1-1 radiant golden-amber morning sun: ivory core, warm amber disc, bloom rings, slow light rays. */
 function morningSun(ctx: Ctx, cx: number, cy: number, r: number, time: number) {
-  ring(ctx, cx, cy, r * 2.6, '255, 223, 150', 0.07);
-  ring(ctx, cx, cy, r * 1.9, '255, 219, 138', 0.12);
-  ring(ctx, cx, cy, r * 1.35, '255, 227, 160', 0.18);
+  ring(ctx, cx, cy, r * 3.1, '255, 198, 126', 0.11);
+  ring(ctx, cx, cy, r * 2.15, '255, 212, 132', 0.16);
+  ring(ctx, cx, cy, r * 1.45, '255, 228, 156', 0.24);
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(time * 0.045);
-  ctx.fillStyle = 'rgba(255, 214, 140, 0.07)';
+  ctx.rotate(time * 0.04);
+  ctx.fillStyle = 'rgba(255, 222, 148, 0.09)';
   for (let i = 0; i < 12; i++) {
     ctx.rotate(Math.PI / 6);
     ctx.beginPath();
-    ctx.moveTo(r * 1.15, 0);
-    ctx.lineTo(r * 1.8, r * 0.09);
-    ctx.lineTo(r * 1.8, -r * 0.09);
+    ctx.moveTo(r * 1.12, 0);
+    ctx.lineTo(r * 2.05, r * 0.1);
+    ctx.lineTo(r * 2.05, -r * 0.1);
     ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
-  const disc = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.3, r * 0.08, cx, cy, r);
-  disc.addColorStop(0, '#FFFDF0');
-  disc.addColorStop(0.55, '#FFD55A');
-  disc.addColorStop(1, '#FFB53E');
+  const disc = ctx.createRadialGradient(cx - r * 0.24, cy - r * 0.28, r * 0.08, cx, cy, r);
+  disc.addColorStop(0, '#FFFDF2');
+  disc.addColorStop(0.45, '#FFE07A');
+  disc.addColorStop(0.82, '#FFB347');
+  disc.addColorStop(1, '#F28A3C');
   ctx.fillStyle = disc;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 246, 214, 0.5)';
+  ctx.strokeStyle = 'rgba(255, 248, 220, 0.6)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(cx, cy, r - 0.5, 0, Math.PI * 2);
@@ -89,7 +107,6 @@ function settingSun(ctx: Ctx, cx: number, cy: number, r: number) {
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
-  // Retro haze bands settling across the lower disc, like a sun touching the sea.
   ctx.fillStyle = 'rgba(244, 190, 140, 0.22)';
   for (let i = 0; i < 3; i++) ctx.fillRect(cx - r, cy + r * (0.12 + i * 0.26), r * 2, 2 + i * 1.5);
 }
@@ -124,13 +141,44 @@ function star(ctx: Ctx, item: Landmark, x: number, time: number) {
   ctx.globalAlpha = 1;
 }
 
+/** Pixel-stepped sunlit sunrise cloud with ivory crest, apricot mid-body, and rose-violet belly. */
+function drawSunlitCloud(ctx: Ctx, x: number, y: number, w: number, h: number, nearLayer: boolean) {
+  const top = nearLayer ? '#FFF5DE' : '#FDE7C8';
+  const mid = nearLayer ? '#FBCFA8' : '#F2B89F';
+  const belly = nearLayer ? '#D6909C' : '#C3859E';
+  const rim = '#FFFBF0';
+  const u = Math.max(3, Math.round(h / 5));
+  // Soft rose underbelly base
+  fill(ctx, belly, x + u, y + h - u, w - u * 2, u);
+  fill(ctx, mid, x, y + h - u * 2, w, u * 1.4);
+  // Puffy pixel domes
+  fill(ctx, mid, x + u * 2, y + u, w - u * 4, h - u * 2);
+  fill(ctx, top, x + u * 3, y, w * 0.42, h - u * 2);
+  fill(ctx, top, x + w * 0.46, y + u, w * 0.32, h - u * 2.5);
+  // Crisp warm sunlit rim along the upper crown
+  fill(ctx, rim, x + u * 4, y, w * 0.36, Math.max(2, Math.round(u * 0.6)));
+  fill(ctx, rim, x + w * 0.5, y + u, w * 0.24, Math.max(2, Math.round(u * 0.5)));
+  fill(ctx, top, x + u, y + h - u * 2, w * 0.28, Math.max(2, Math.round(u * 0.5)));
+}
+
 /** Background starlight only: sun, moon, stars — always behind clouds and skyline. */
 export function drawCelestial(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, height: number, time: number) {
+  if (level.id === 'origin') {
+    // Faint lingering morning stars high in the periwinkle zenith.
+    for (let i = 0; i < 10; i++) {
+      const x = ((i * 193.7 - cameraX * 0.04) % (width + 40) + width + 40) % (width + 40) - 20;
+      const y = 18 + hash(i * 4.7) * height * 0.16;
+      const twinkle = 0.14 + 0.26 * Math.abs(Math.sin(time * (0.6 + hash(i) * 0.8) + i));
+      ctx.globalAlpha = twinkle;
+      fill(ctx, '#FFF4DA', x, y, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+  }
   if (level.id === 'engine-room' || level.id === 'showcase' || level.id === 'beyond') {
-    const count = level.id === 'showcase' ? 14 : level.id === 'engine-room' ? 32 : 22;
+    const count = level.id === 'showcase' ? 16 : level.id === 'engine-room' ? 32 : 22;
     for (let i = 0; i < count; i++) {
       const x = ((i * 137.3 - cameraX * 0.08 + time * 2) % (width + 40) + width + 40) % (width + 40) - 20;
-      const y = 26 + hash(i * 3.1 + level.width) * height * 0.42;
+      const y = 24 + hash(i * 3.1 + level.width) * height * 0.42;
       const twinkle = 0.25 + 0.55 * Math.abs(Math.sin(time * (0.7 + hash(i) * 1.4) + i));
       ctx.globalAlpha = twinkle;
       const size = i % 6 === 0 ? 3 : 2;
@@ -140,8 +188,9 @@ export function drawCelestial(ctx: Ctx, level: WorldLevel, cameraX: number, widt
   }
   for (const item of level.landmarks) {
     if (item.kind !== 'sun' && item.kind !== 'moon' && item.kind !== 'star') continue;
-    const x = item.x - cameraX * 0.45;
-    if (x + item.width < -80 || x > width + 80) continue;
+    const parallax = item.kind === 'sun' && level.id === 'origin' ? 0.14 : 0.35;
+    const x = item.x - cameraX * parallax;
+    if (x + item.width < -120 || x > width + 120) continue;
     const cx = x + item.width / 2;
     const cy = item.y + item.height / 2;
     const r = Math.min(item.width, item.height) / 2;
@@ -155,32 +204,31 @@ export function drawCelestial(ctx: Ctx, level: WorldLevel, cameraX: number, widt
 /** Clouds drift in front of the sun: plane three of the back-to-front order. */
 export function drawCloudLayer(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number) {
   if (level.id === 'origin') {
-    // Two depths of cumulus, every one of them in constant motion. Nothing is
-    // world-anchored, so no cloud can hang frozen beneath the title.
-    for (const [count, depth, speed, yBase, gap, small] of [[10, 0.12, 2.2, 42, 38, true], [7, 0.2, 3.4, 84, 52, false]] as const) {
-      const span = width + 240;
+    // Two parallax depths of warm sunlit pixel clouds, always drifting gently.
+    for (const [count, depth, speed, yBase, gap, nearLayer] of [
+      [8, 0.09, 2.4, 46, 36, false],
+      [6, 0.17, 4.0, 92, 46, true],
+    ] as const) {
+      const span = width + 320;
       for (let i = 0; i < count; i++) {
-        const x = ((i * 291 - cameraX * depth + time * speed) % span + span) % span - 100;
-        const y = yBase + (i % 3) * gap + (hash(i * 5.3 + depth * 7) - 0.5) * 22;
-        if (!drawTile(ctx, 'cloud-left', x, y, time)) {
-          fill(ctx, '#FFF8E7', x, y + 8, 74, 15);
-          fill(ctx, '#FFF8E7', x + 18, y, 48, 22);
-          continue;
-        }
-        drawTile(ctx, 'cloud-middle', x + 16, y, time); drawTile(ctx, 'cloud-right', x + 32, y, time);
-        if (small) continue;
-        drawTile(ctx, 'cloud-bottom-left', x, y + 16, time); drawTile(ctx, 'cloud-bottom-middle', x + 16, y + 16, time); drawTile(ctx, 'cloud-bottom-right', x + 32, y + 16, time);
+        const x = ((i * 277 - cameraX * depth + time * speed) % span + span) % span - 140;
+        const y = yBase + (i % 3) * gap + (hash(i * 5.3 + depth * 7) - 0.5) * 20;
+        const cw = (nearLayer ? 72 : 54) + Math.round(hash(i * 2.9) * 34);
+        const ch = nearLayer ? 22 : 16;
+        ctx.globalAlpha = nearLayer ? 0.92 : 0.72;
+        drawSunlitCloud(ctx, x, y, cw, ch, nearLayer);
       }
     }
+    ctx.globalAlpha = 1;
   }
   if (level.id === 'beyond') {
     // Warm twilight bands slipping across the setting sun at a slower depth.
     const span = width + 700;
     for (let i = 0; i < 6; i++) {
-      const x = ((i * 430 - cameraX * 0.62 + time * (5 + (i % 3) * 2)) % span + span) % span - 350;
-      const y = 296 + (i % 3) * 26 + (i > 2 ? 44 : 0);
+      const x = ((i * 430 - cameraX * 0.52 + time * (5 + (i % 3) * 2)) % span + span) % span - 350;
+      const y = 278 + (i % 3) * 26 + (i > 2 ? 42 : 0);
       const w = 150 + (i % 4) * 46;
-      ctx.globalAlpha = 0.32;
+      ctx.globalAlpha = 0.34;
       fill(ctx, i % 2 ? '#F7C79A' : '#E8998A', x, y + 8, w, 7);
       fill(ctx, i % 2 ? '#FBD9B4' : '#F0AE9A', x + w * 0.16, y + 3, w * 0.62, 7);
       fill(ctx, '#FFE6C4', x + w * 0.3, y, w * 0.4, 5);

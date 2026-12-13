@@ -5,13 +5,13 @@ import { PipeWarp } from './warp';
 
 type Level = (typeof levels)[number];
 type Rect = { x: number; y: number; width: number; height: number; id: string; block?: string; destination?: WorldId };
-export type PhysicsSfx = 'jump' | 'coin' | 'pipe' | 'flagpole';
+export type PhysicsSfx = 'jump' | 'coin' | 'pipe' | 'flagpole' | 'bump';
 export interface ParticleEvent { readonly id: number; readonly kind: 'coin' | 'block-bounce' | 'firework'; readonly x: number; readonly y: number; readonly blockId?: string; readonly contentKey?: string }
 export interface PhysicsSnapshot {
   readonly currentBiomeIndex: number;
   readonly worldId: WorldId;
   readonly player: Readonly<{ x: number; y: number; width: number; height: number; vx: number; vy: number; facing: -1 | 1; grounded: boolean }>;
-  readonly animation: 'idle' | 'run' | 'jump' | 'pipe' | 'flagpole' | 'violin';
+  readonly animation: 'idle' | 'run' | 'jump' | 'pipe' | 'flagpole' | 'violin' | 'dizzy';
   readonly nearbyPortal: Readonly<{ id: string; kind: 'landmark' | 'project' | 'pipe' | 'chess' }> | null;
   readonly pipeWarp: Readonly<{ progress: number; phase: 'approach' | 'sink' | 'wipe' | 'emerge'; pipeTopY: number; clip: boolean; from: WorldId; to: WorldId }> | null;
   readonly isPlayingViolin: boolean;
@@ -69,6 +69,7 @@ export class PhysicsEngine {
   private solidsByWorld = new Map<string, Rect[]>();
   private nearbyPortal: PhysicsSnapshot['nearbyPortal'] = null;
   private warp: PipeWarp | null = null;
+  private dizzyTimer = 0;
   private flag = { elapsed: 0, active: false, finished: false, lastFirework: 0 };
 
   constructor(private callbacks: PhysicsCallbacks = {}) {
@@ -79,8 +80,9 @@ export class PhysicsEngine {
   getState(): PhysicsSnapshot {
     const level = levels[this.index];
     const p = this.player;
-    const playingViolin = this.index === 4 && !this.direction && p.grounded && Math.abs(p.vx) < 1 && !this.warp && !this.flag.active && !this.flag.finished;
-    const animation = this.warp ? (this.warp.elapsed < 0.28 ? 'jump' : 'pipe') : this.flag.active ? 'flagpole' : playingViolin ? 'violin' : !p.grounded ? 'jump' : Math.abs(p.vx) > 8 ? 'run' : 'idle';
+    const playingViolin = this.index === 4 && !this.direction && p.grounded && Math.abs(p.vx) < 1 && !this.warp && !this.flag.active && this.dizzyTimer <= 0;
+    const flagWalking = this.flag.active && this.flag.elapsed >= 1.55;
+    const animation = this.warp ? (this.warp.elapsed < 0.28 ? 'jump' : 'pipe') : this.flag.active ? (flagWalking ? 'run' : 'flagpole') : this.dizzyTimer > 0 ? 'dizzy' : playingViolin ? 'violin' : !p.grounded ? 'jump' : Math.abs(p.vx) > 8 ? 'run' : 'idle';
     return {
       currentBiomeIndex: this.index, worldId: level.id, animation,
       // Render one fixed step behind the simulation, between the last two states.
@@ -91,7 +93,7 @@ export class PhysicsEngine {
         progress: clamp(this.warp.elapsed / 1.4),
         phase: this.warp.elapsed < 0.28 ? 'approach' : this.warp.elapsed < 0.70 ? 'sink' : this.warp.elapsed < 0.98 ? 'wipe' : 'emerge',
         pipeTopY: this.warp.elapsed < 0.70 ? this.warp.pipeY : (levels[this.index].entryPipe?.y ?? this.warp.pipeY),
-        clip: (this.warp.elapsed >= 0.28 && this.warp.elapsed < 0.70) || (this.warp.elapsed >= 0.98 && this.warp.elapsed < 1.18),
+        clip: this.warp.elapsed >= 0.28 && this.warp.elapsed < 1.18,
         from: levels[this.warp.from].id, to: levels[this.warp.to].id,
       } : null,
       isPlayingViolin: playingViolin, particles: [...this.particles], usedBlockIds: [...(this.used.get(level.id) ?? [])],
@@ -100,24 +102,62 @@ export class PhysicsEngine {
   }
 
   setDirection(direction: MoveDirection) { this.direction = direction; }
-  jump() { if (!this.warp && !this.flag.active && !this.paused) this.jumpBuffer = JUMP_BUFFER; }
+  jump() { if (!this.warp && !this.flag.active && !this.paused && this.dizzyTimer <= 0) this.jumpBuffer = JUMP_BUFFER; }
+  triggerDizzy(duration = 1.15) {
+    if (this.warp || this.flag.active) return;
+    this.dizzyTimer = Math.max(this.dizzyTimer, duration);
+    this.player.vx = 0;
+    this.jumpBuffer = 0;
+  }
   setPaused(paused: boolean) { this.paused = paused; if (paused) this.direction = 0; }
   bindControls(element: HTMLElement) {
     return bindSplitControls(element, { onDirection: (direction) => this.setDirection(direction), onJump: () => this.jump() });
   }
 
-  teleport(worldIndex: number) {
+  /** Full Play-Again reset: restores all ? blocks, coins, flagpole, and returns to World 1-1. */
+  resetRun() {
+    this.used.clear();
+    this.coins = 0;
+    this.teleport(0);
+  }
+
+  teleport(worldIndex: number, x?: number) {
     if (!Number.isInteger(worldIndex) || worldIndex < 0 || worldIndex >= levels.length) return;
     const changed = this.index !== worldIndex;
     this.index = worldIndex;
     this.warp = null;
+    this.dizzyTimer = 0;
     this.flag = { elapsed: 0, active: false, finished: false, lastFirework: 0 };
     this.jumpBuffer = 0;
     this.coyote = 0;
     this.direction = 0;
     this.placeAtSpawn();
+    if (typeof x === 'number' && Number.isFinite(x)) {
+      const level = levels[this.index];
+      this.player.x = clamp(x, 0, level.width - WIDTH);
+      this.player.y = level.groundY - HEIGHT;
+      this.player.grounded = true;
+      this.snapInterpolation();
+    }
     this.updateNearby();
     if (changed) this.callbacks.onWorldChange?.(worldIndex);
+  }
+
+  /** Contact shortcut: land directly in the Final Castle Plaza without replaying the flagpole slide. */
+  warpToFinale() {
+    const changed = this.index !== 4;
+    this.index = 4;
+    this.warp = null;
+    this.dizzyTimer = 0;
+    this.flag = { elapsed: 2.7, active: false, finished: true, lastFirework: 0 };
+    this.jumpBuffer = 0;
+    this.coyote = 0;
+    this.direction = 0;
+    const level = levels[4];
+    Object.assign(this.player, { x: (level.flagpole?.x ?? 6480) + 338, y: level.groundY - HEIGHT, vx: 0, vy: 0, grounded: true, facing: 1 });
+    this.snapInterpolation();
+    this.updateNearby();
+    if (changed) this.callbacks.onWorldChange?.(4);
   }
 
   update(deltaSeconds: number) {
@@ -158,7 +198,8 @@ export class PhysicsEngine {
     const level = levels[this.index];
     const solids = this.solids(level);
     const p = this.player;
-    const direction = this.direction;
+    if (this.dizzyTimer > 0) this.dizzyTimer = Math.max(0, this.dizzyTimer - dt);
+    const direction = this.dizzyTimer > 0 ? 0 : this.direction;
     this.coyote = p.grounded ? COYOTE_TIME : Math.max(0, this.coyote - dt);
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
     if (direction) {
@@ -203,15 +244,24 @@ export class PhysicsEngine {
         }
       }
     } else {
-      // Swept head check: the body's full horizontal travel still bonks a block.
+      // Swept head check with NES-style center priority (prefers unused ? blocks over adjacent bricks).
+      const playerCenter = p.x + WIDTH / 2;
+      let hitCandidate: Extract<Level['blocks'][number], { kind: 'question' | 'brick' }> | null = null;
+      let bestDist = Infinity;
       for (const block of level.blocks) {
         if (block.kind === 'coin' || sweptRight <= block.x || sweptLeft >= block.x + block.width) continue;
         if (previous.y >= block.y + block.height - 10 && p.y <= block.y + block.height) {
-          p.y = block.y + block.height;
-          p.vy = 90;
-          this.hitBlock(block);
-          break;
+          const dist = Math.abs(playerCenter - (block.x + block.width / 2)) - (block.kind === 'question' && !this.isUsed(block.id) ? 18 : 0);
+          if (dist < bestDist) {
+            bestDist = dist;
+            hitCandidate = block;
+          }
         }
+      }
+      if (hitCandidate) {
+        p.y = hitCandidate.y + hitCandidate.height;
+        p.vy = 90;
+        this.hitBlock(hitCandidate);
       }
     }
     if (p.y > level.groundY + 160) this.placeAtSpawn();
@@ -236,17 +286,16 @@ export class PhysicsEngine {
     const coinAhead = level.blocks.some((block) => {
       if (block.kind !== 'coin' || this.isUsed(block.id)) return false;
       const ahead = direction === 1 ? block.x - (p.x + WIDTH) : p.x - (block.x + block.width);
-      return ahead >= -8 && ahead <= 56 && block.y + block.height < p.y && p.y - block.y - block.height < 150;
+      return ahead >= -16 && ahead <= 60 && block.y + block.height < p.y && p.y - (block.y + block.height) < 160;
     });
     return coinAhead || solids.some((solid) => {
       if (solid.destination && direction === 1) return false;
       const ahead = direction === 1 ? solid.x - (p.x + WIDTH) : p.x - (solid.x + solid.width);
-      if (ahead < -8 || ahead > 56) return false;
-      const wall = solid.y < p.y + HEIGHT - 5 && solid.y + solid.height > p.y + 8;
-      const overhead = solid.block && solid.block !== 'used' && !this.isUsed(solid.id) && solid.y + solid.height < p.y && p.y - solid.y - solid.height < 155;
-      // Jump late enough that the head meets the underside while the body is
-      // already under the block. A wider window skips the bonk and lands on top.
-      return wall || (Boolean(overhead) && ahead <= 38);
+      if (ahead < -24 || ahead > 56) return false;
+      const wall = ahead >= -8 && solid.y < p.y + HEIGHT - 5 && solid.y + solid.height > p.y + 8;
+      // Only auto-jump for unused ? blocks (never waste a jump bonking decorative bricks).
+      const overhead = solid.block === 'question' && !this.isUsed(solid.id) && solid.y + solid.height < p.y && p.y - (solid.y + solid.height) < 155;
+      return wall || (overhead && ahead <= 20);
     });
   }
 
@@ -268,6 +317,8 @@ export class PhysicsEngine {
       this.emit({ kind: 'coin', x: block.x + block.width / 2, y: block.y, blockId: block.id, contentKey });
       this.callbacks.onSfx?.('coin');
       if (contentKey) this.callbacks.onBlockHit?.(contentKey);
+    } else {
+      this.callbacks.onSfx?.('bump');
     }
   }
 
@@ -304,18 +355,36 @@ export class PhysicsEngine {
 
   private stepFlag(dt: number) {
     this.flag.elapsed += dt;
-    this.player.y += (levels[4].groundY - HEIGHT - this.player.y) * Math.min(1, dt * 5);
-    if (this.flag.elapsed >= 0.75 && this.flag.elapsed < 2.45 && this.flag.elapsed - this.flag.lastFirework >= 0.17) {
+    const level = levels[4];
+    const groundTop = level.groundY - HEIGHT;
+    const flagX = level.flagpole?.x ?? this.player.x;
+    const plazaTargetX = flagX + 338;
+
+    // Phase 1 (0..1.55s): classic flagpole slide down to the base while flag waves & fireworks burst
+    if (this.flag.elapsed < 1.55) {
+      this.player.y += (groundTop - this.player.y) * Math.min(1, dt * 5.2);
+      this.player.vx = 0;
+    } else {
+      // Phase 2 (1.55..3.1s): classic Mario stroll into the Final Castle Plaza beneath the Sky Contact Form
+      this.player.y = groundTop;
+      this.player.grounded = true;
+      this.player.facing = 1;
+      this.player.vx = 215;
+      this.player.x = Math.min(plazaTargetX, this.player.x + 215 * dt);
+    }
+
+    if (this.flag.elapsed >= 0.5 && this.flag.elapsed < 2.6 && this.flag.elapsed - this.flag.lastFirework >= 0.2) {
       this.flag.lastFirework = this.flag.elapsed;
       const n = this.eventId;
-      const flagX = levels[this.index].flagpole?.x ?? this.player.x;
-      this.emit({ kind: 'firework', x: flagX - 360 + (Math.sin(n * 12.7) + 1) * 260, y: 80 + (Math.cos(n * 8.3) + 1) * 95 });
+      this.emit({ kind: 'firework', x: flagX - 180 + (Math.sin(n * 12.7) + 1) * 320, y: 76 + (Math.cos(n * 8.3) + 1) * 90 });
     }
-    if (this.flag.elapsed >= 2.7) {
+
+    if (this.player.x >= plazaTargetX - 2 || this.flag.elapsed >= 3.35) {
       this.flag.active = false;
       this.flag.finished = true;
       this.player.grounded = true;
-      this.player.y = levels[4].groundY - HEIGHT;
+      this.player.vx = 0;
+      this.player.y = groundTop;
       this.callbacks.onFinale?.();
     }
   }

@@ -120,7 +120,7 @@ canvas {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: grab;
-  background: #5C94FC;
+  background: #4B74C8;
 }
 
 .game-canvas:active { cursor: grabbing; }

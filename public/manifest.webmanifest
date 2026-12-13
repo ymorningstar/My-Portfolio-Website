@@ -1,0 +1,25 @@
+{
+  "name": "Youssif Abdelfattah — Interactive Portfolio",
+  "short_name": "Morningstar",
+  "description": "Interactive 8-bit side-scrolling portfolio of Youssif Abdelfattah (Youssif Morningstar) — Founder, AI, Full-Stack & Security Engineer.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#F39B6D",
+  "background_color": "#0A1628",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

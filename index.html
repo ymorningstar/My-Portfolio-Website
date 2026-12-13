@@ -3,18 +3,122 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#101c2c" />
+    <title>Youssif Abdelfattah — Morningstar | Interactive Portfolio</title>
     <meta
       name="description"
-      content="Youssif Abdelfattah, also known as Youssif Morningstar — an interactive journey through AI, full-stack engineering, security, and life beyond the code."
+      content="Youssif Abdelfattah (Youssif Morningstar) — Founder of Voidex AI, creator of CodePulse, AI, Full-Stack & Security Engineer. Explore five interactive pixel-art worlds."
     />
+    <meta name="author" content="Youssif Abdelfattah" />
+    <meta name="theme-color" content="#F39B6D" />
+    <link rel="canonical" href="https://youssif.is-a.dev/" />
+
+    <!-- Favicons & Web App Manifest -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- Critical Sprite Preloads & Non-Render-Blocking Google Fonts -->
+    <link rel="preload" as="image" href="/sprites/youssif-sheet.png" fetchpriority="high" />
+    <link rel="preload" as="image" href="/sprites/mario-tiles.png" fetchpriority="high" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cairo:wght@400;500;600;700;800&amp;family=Handjet:wght@400;500;600;700;800&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Press+Start+2P&amp;family=Readex+Pro:wght@400;500;600;700&amp;family=Syne:wght@400;500;600;700;800&amp;display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cairo:wght@600;700;800&amp;family=Handjet:wght@600;700&amp;family=IBM+Plex+Sans+Arabic:wght@500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Press+Start+2P&amp;family=Syne:wght@700;800&amp;display=swap"
     />
-    <title>Youssif Morningstar — Interactive Portfolio</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cairo:wght@600;700;800&amp;family=Handjet:wght@600;700&amp;family=IBM+Plex+Sans+Arabic:wght@500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Press+Start+2P&amp;family=Syne:wght@700;800&amp;display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Cairo:wght@600;700;800&amp;family=Handjet:wght@600;700&amp;family=IBM+Plex+Sans+Arabic:wght@500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@500;600;700&amp;family=Press+Start+2P&amp;family=Syne:wght@700;800&amp;display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Youssif Morningstar" />
+    <meta property="og:url" content="https://youssif.is-a.dev/" />
+    <meta property="og:title" content="Youssif Abdelfattah — Morningstar | Interactive Portfolio" />
+    <meta
+      property="og:description"
+      content="Founder of Voidex AI, creator of CodePulse, AI, Full-Stack & Security Engineer. Walk through five handcrafted pixel-art worlds."
+    />
+    <meta property="og:image" content="https://youssif.is-a.dev/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Youssif Abdelfattah interactive pixel-art portfolio set in Cairo at sunrise with the Great Pyramid and Mario-style question blocks"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Youssif Abdelfattah — Morningstar | Interactive Portfolio" />
+    <meta
+      name="twitter:description"
+      content="Founder, AI, Full-Stack & Security Engineer. Explore five interactive pixel-art worlds."
+    />
+    <meta name="twitter:image" content="https://youssif.is-a.dev/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Youssif Abdelfattah interactive pixel-art portfolio in Cairo at sunrise"
+    />
+
+    <!-- Schema.org Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://youssif.is-a.dev/#person",
+            "name": "Youssif Abdelfattah",
+            "alternateName": "Youssif Morningstar",
+            "url": "https://youssif.is-a.dev/",
+            "image": "https://youssif.is-a.dev/og-image.png",
+            "jobTitle": "Founder, AI, Full-Stack & Security Engineer",
+            "homeLocation": {
+              "@type": "Place",
+              "name": "Cairo, Egypt"
+            },
+            "alumniOf": {
+              "@type": "CollegeOrUniversity",
+              "name": "Helwan University"
+            },
+            "knowsAbout": [
+              "Artificial Intelligence",
+              "Large Language Models",
+              "Full-Stack Web Engineering",
+              "Application Security",
+              "Linux Systems",
+              "Formal Verification"
+            ],
+            "sameAs": [
+              "https://github.com/ymorningstar",
+              "https://instagram.com/just.morningstarx"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://youssif.is-a.dev/#website",
+            "url": "https://youssif.is-a.dev/",
+            "name": "Youssif Abdelfattah — Interactive Portfolio",
+            "description": "Interactive 8-bit side-scrolling portfolio of Youssif Abdelfattah (Youssif Morningstar).",
+            "inLanguage": ["en", "ar"],
+            "author": {
+              "@id": "https://youssif.is-a.dev/#person"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root" dir="ltr"></div>

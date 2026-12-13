@@ -1,6 +1,7 @@
-import type { TriggerZone, WorldLevel } from '../data/levels';
+import type { WorldLevel } from '../data/levels';
 import type { Locale } from '../data/types';
 import { getTranslation } from '../data/i18n';
+import { drawWorldSigns } from './signs';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -18,23 +19,21 @@ const onScreen = (x: number, w: number, width: number, pad = 420) => x + w >= -p
 
 function label(ctx: Ctx, value: string, x: number, y: number, color: string, size: number, locale: Locale, alpha = 1) {
   if (alpha <= 0.02) return;
+  const ar = locale === 'ar';
   ctx.globalAlpha = alpha;
-  ctx.font = locale === 'ar' ? `${Math.round(size * 1.8)}px "Handjet", "IBM Plex Sans Arabic", monospace` : `${size}px "Press Start 2P", monospace`;
+  ctx.direction = ar ? 'rtl' : 'ltr';
+  ctx.font = ar
+    ? `700 ${Math.round(size * 1.6)}px "Cairo", "IBM Plex Sans Arabic", sans-serif`
+    : `${size}px "Press Start 2P", monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#101218';
   ctx.fillText(value, Math.round(x + 1), Math.round(y + 1));
   ctx.fillStyle = color;
   ctx.fillText(value, Math.round(x), Math.round(y));
+  ctx.direction = 'ltr';
   ctx.globalAlpha = 1;
 }
-
-const CONSOLE_TEXT: Record<string, readonly [string, string, string]> = {
-  'security-offense': ['PURPLE TEAM', 'OFFENSE + DEFENSE', 'NETWORK SECURITY'],
-  'security-appsec': ['APPSEC · OWASP', 'PENTESTING', 'SYSTEM HARDENING'],
-  'security-linux': ['LINUX DISTROS', 'FEDORA · KALI · UBUNTU', 'PARROT OS · RHEL'],
-  'security-purple': ['THINK OFFENSIVELY', 'BUILD DEFENSIVELY', 'BASH · AUTOMATION'],
-};
 
 // ---- World 1-1: glowing language coins -------------------------------------
 
@@ -44,8 +43,8 @@ function originFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, t
     const x = block.x - cameraX;
     if (!onScreen(x, block.width, width, 120)) continue;
     const pulse = 0.55 + 0.45 * Math.sin(time * 4 + block.x);
-    box(ctx, `rgba(255, 233, 168, ${0.16 * pulse})`, x - 8, block.y - 8, block.width + 16, block.height + 16);
-    label(ctx, t.langs[block.contentKey.slice(6) as keyof typeof t.langs] ?? '', x + block.width / 2, block.y - 16, '#FFE9A8', 6, locale, 0.9);
+    box(ctx, `rgba(255, 233, 168, ${0.18 * pulse})`, x - 8, block.y - 8, block.width + 16, block.height + 16);
+    label(ctx, t.langs[block.contentKey.slice(6) as keyof typeof t.langs] ?? '', x + block.width / 2, block.y - 16, '#FFE9A8', 6, locale, 0.95);
   }
 }
 
@@ -58,15 +57,14 @@ const TOWERS: readonly { id: string; key: 'ai' | 'fullstack' | 'devops'; color: 
 ];
 const TOWER_HEIGHTS = [96, 148, 196, 152, 116];
 
-function engineFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number, t: ReturnType<typeof getTranslation>, locale: Locale) {
+function engineFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number) {
   for (const tower of TOWERS) {
     const trigger = level.triggers.find((item) => item.id === tower.id);
     if (!trigger) continue;
     const centerX = trigger.x + trigger.width / 2 - cameraX;
-    if (!onScreen(centerX - 130, 260, width)) continue;
+    if (!onScreen(centerX - 150, 300, width)) continue;
     const raw = 1 - clamp01(Math.abs(playerX - (trigger.x + trigger.width / 2)) / 620);
     const rise = easeOutBack(raw);
-    // Neural constellation wakes up behind the towers.
     if (rise > 0.05) {
       const nodes = Array.from({ length: 7 }, (_, i) => ({
         nx: centerX - 120 + ((i * 53) % 240),
@@ -100,108 +98,55 @@ function engineFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, t
         box(ctx, `rgba(253, 230, 138, ${lit * rise})`, px + 8, ly, 8, 4);
       }
     }
-    label(ctx, t.towers[tower.key], centerX, trigger.y - 26 - 14 * rise, '#FDE68A', 7, locale, 0.35 + 0.65 * rise);
   }
 }
 
-// ---- World 1-3: CRT consoles, distro shields, chest gleam ------------------
+// ---- World 1-3: interactive treasure chest golden glint --------------------
 
-const SHIELDS: readonly [string, string][] = [['FEDORA', '#3C6EB4'], ['KALI', '#5B8C85'], ['UBUNTU', '#E58A3C'], ['PARROT', '#4E9BB5'], ['RHEL', '#D84A4A']];
-
-function crtConsole(ctx: Ctx, trigger: TriggerZone, cameraX: number, width: number, time: number, playerX: number, locale: Locale) {
-  const x = trigger.x - cameraX;
-  if (!onScreen(x, trigger.width, width, 200)) return;
-  const w = Math.min(trigger.width, 320);
-  const cx = x + (trigger.width - w) / 2;
-  const y = 520 - 158;
-  const wake = near(playerX, trigger.x + trigger.width / 2, 460);
-  const crimson = trigger.id === 'security-offense';
-  const glowColor = crimson ? '239, 68, 68' : '16, 185, 129';
-  // Power-on flash: a short bright surge as the console wakes, then steady glow.
-  const burst = wake > 0.06 && wake < 0.42 ? Math.sin(((wake - 0.06) / 0.36) * Math.PI) : 0;
-  box(ctx, '#05080B', cx - 4, y - 4, w + 8, 122);
-  box(ctx, '#1F2A30', cx, y, w, 114);
-  box(ctx, `rgba(${glowColor}, ${Math.min(0.8, 0.10 + 0.22 * wake + 0.35 * burst)})`, cx + 5, y + 5, w - 10, 104);
-  box(ctx, '#04120C', cx + 7, y + 7, w - 14, 100);
-  for (let sy = y + 9; sy < y + 105; sy += 4) box(ctx, 'rgba(0, 0, 0, 0.28)', cx + 7, sy, w - 14, 2);
-  const sign = CONSOLE_TEXT[trigger.id];
-  if (sign) {
-    const flicker = 0.72 + 0.28 * Math.abs(Math.sin(time * 31 + trigger.x));
-    label(ctx, sign[0], cx + w / 2, y + 26, crimson ? '#FCA5A5' : '#6EE7B7', 8, locale, (0.18 + 0.82 * wake) * flicker);
-    label(ctx, sign[1], cx + w / 2, y + 52, '#D1FAE5', 6, locale, (0.12 + 0.88 * wake));
-    label(ctx, `${sign[2]}_`, cx + w / 2, y + 76, '#A7F3D0', 6, locale, (0.12 + 0.88 * wake) * (Math.floor(time * 2.4) % 6 === 5 ? 0.25 : 1));
-  }
-  box(ctx, '#10171C', cx + w / 2 - 26, y + 114, 52, 8);
-  box(ctx, '#0A0F13', cx + w / 2 - 26, 520 - 20, 6, 20);
-  box(ctx, '#0A0F13', cx + w / 2 + 20, 520 - 20, 6, 20);
-}
-
-function undergroundFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number, locale: Locale) {
-  for (const trigger of level.triggers) if (CONSOLE_TEXT[trigger.id]) crtConsole(ctx, trigger, cameraX, width, time, playerX, locale);
-  // Five distro shields bob like power-ups above the Linux console.
-  const linuxTrigger = level.triggers.find((item) => item.id === 'security-linux');
-  if (linuxTrigger) {
-    const baseX = linuxTrigger.x - cameraX;
-    if (onScreen(baseX - 60, linuxTrigger.width + 120, width)) {
-      SHIELDS.forEach(([name, color], i) => {
-        const sx = baseX + 24 + i * 66;
-        const sy = 520 - 268 + Math.sin(time * 1.8 + i * 0.9) * 9;
-        const wake = near(playerX, linuxTrigger.x + linuxTrigger.width / 2, 520);
-        box(ctx, '#18231F', sx - 6, 512, 48, 8);
-        box(ctx, '#293C31', sx + 4, 440, 28, 72);
-        box(ctx, '#46634A', sx + 7, 443, 5, 66);
-        box(ctx, '#3B5140', sx - 2, 432, 40, 8);
-        box(ctx, '#71806A', sx, 432, 36, 2);
-        box(ctx, 'rgba(10, 14, 18, 0.85)', sx - 3, sy - 3, 42, 50);
-        box(ctx, color, sx, sy, 36, 38);
-        box(ctx, '#0C1418', sx + 4, sy + 4, 28, 26);
-        box(ctx, color, sx + 14, sy + 38, 8, 9);
-        ctx.font = '15px "Press Start 2P", monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = color;
-        ctx.fillText(name[0] ?? '', sx + 18, sy + 18);
-        label(ctx, name, sx + 18, sy + 58, '#A7F3D0', 5, locale, 0.35 + 0.65 * wake);
-      });
-    }
-  }
-  // The credentials chest gleams as the player approaches.
+function undergroundFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, chestOpen: number) {
   const chest = level.landmarks.find((item) => item.kind === 'chest');
-  if (chest) {
-    const x = chest.x - cameraX;
-    if (onScreen(x, chest.width, width, 160)) {
-      const gleam = near(playerX, chest.x + chest.width / 2, 400);
-      if (gleam > 0.05) {
-        for (let i = 0; i < 3; i++) {
-          const phase = (time * 0.9 + i * 0.37) % 1;
-          const sx = x + chest.width * (0.2 + 0.3 * i) + Math.sin(time * 2 + i) * 4;
-          const sy = chest.y + 18 - phase * 34;
-          const size = 2 + 3 * Math.sin(phase * Math.PI);
-          box(ctx, `rgba(255, 240, 190, ${0.9 * gleam * Math.sin(phase * Math.PI)})`, sx - size / 2, sy - 1, size, 2);
-          box(ctx, `rgba(255, 240, 190, ${0.9 * gleam * Math.sin(phase * Math.PI)})`, sx - 1, sy - size / 2, 2, size);
-        }
-      }
-    }
+  if (!chest) return;
+  const x = chest.x - cameraX;
+  if (!onScreen(x, chest.width, width, 180)) return;
+  // Closed chest: subtle inviting golden aura & periodic glint; open chest: radiant golden light spill!
+  const cx = x + chest.width / 2;
+  const cy = chest.y + chest.height * 0.45;
+  const auraR = chestOpen > 0.1 ? 68 : 42;
+  const auraAlpha = chestOpen > 0.1 ? 0.28 * chestOpen : 0.14 * (0.6 + 0.4 * Math.sin(time * 2.6));
+  const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, auraR);
+  halo.addColorStop(0, `rgba(255, 224, 130, ${auraAlpha})`);
+  halo.addColorStop(1, 'rgba(255, 224, 130, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(Math.round(cx - auraR), Math.round(cy - auraR), auraR * 2, auraR * 2);
+
+  // Soft golden glint stars shimmering above the closed or open chest
+  const sparkleCount = chestOpen > 0.1 ? 5 : 3;
+  for (let i = 0; i < sparkleCount; i++) {
+    const phase = (time * 0.85 + i * (1 / sparkleCount)) % 1;
+    const sx = x + chest.width * (0.15 + (0.7 * i) / Math.max(1, sparkleCount - 1)) + Math.sin(time * 2.2 + i) * 5;
+    const sy = chest.y + 18 - phase * (chestOpen > 0.1 ? 52 : 28);
+    const size = 2 + 4 * Math.sin(phase * Math.PI);
+    const alpha = (chestOpen > 0.1 ? 0.95 : 0.65) * Math.sin(phase * Math.PI);
+    box(ctx, `rgba(255, 240, 190, ${alpha})`, sx - size / 2, sy - 1, size, 2);
+    box(ctx, `rgba(255, 240, 190, ${alpha})`, sx - 1, sy - size / 2, 2, size);
   }
 }
 
-// ---- World 1-4: portal floor pads, spotlight beams, metric badges ----------
+// ---- World 1-4: portal floor pads, spotlight beams -------------------------
 
 function showcaseFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number) {
   for (const item of level.landmarks) {
     if (item.kind !== 'portal') continue;
     const x = item.x - cameraX;
     if (!onScreen(x, item.width, width, 260)) continue;
-    const active = near(playerX, item.x + item.width / 2, 210);
+    const active = near(playerX, item.x + item.width / 2, 240);
     const accent = item.color ?? '#F4C95D';
-    // Stepped stone podium, then the light pad and vertical volumetric beam.
     box(ctx, '#211A3D', x - 18, 514, item.width + 36, 6);
     box(ctx, '#4E3C68', x - 12, 508, item.width + 24, 6);
     box(ctx, '#8E744A', x - 12, 508, item.width + 24, 2);
     box(ctx, 'rgba(16, 14, 40, 0.8)', x - 14, 520 - 6, item.width + 28, 6);
     box(ctx, accent, x - 14, 520 - 6, item.width + 28, 2);
     if (active > 0.03) {
-      // Beam grows up from the floor pad and breathes gently once lit.
       const breathe = 0.8 + 0.05 * Math.sin(time * 2.4 + item.x);
       const beamH = (200 + item.height) * active;
       const topY = 520 - 6 - beamH;
@@ -214,15 +159,11 @@ function showcaseFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number,
 
 // ---- World 1-5: projector cone, car gleams, chess monument -----------------
 
-const CAR_TAGS: readonly [string, string][] = [['dream-car-one', '2020 · BMW i8'], ['dream-car-two', '1959 · IMPALA 283'], ['dream-car-three', '1962 · CATALINA']];
-
-function beyondFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number, t: ReturnType<typeof getTranslation>, locale: Locale) {
-  // Cinema projector: flickering cone of light onto the screen with film stats.
+function beyondFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number) {
   const cinema = level.landmarks.find((item) => item.kind === 'cinema');
   if (cinema) {
     const x = cinema.x - cameraX;
     if (onScreen(x, cinema.width, width, 300)) {
-      const active = near(playerX, cinema.x + cinema.width / 2, 620);
       const flicker = 0.82 + 0.18 * Math.sin(time * 17) * Math.sin(time * 5.3);
       const pxp = x + 34;
       const pyp = cinema.y + 158;
@@ -233,26 +174,20 @@ function beyondFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, t
       ctx.lineTo(pxp + cinema.width - 70, cinema.y + 140);
       ctx.lineTo(pxp, pyp + 8);
       ctx.fill();
-      box(ctx, `rgba(255, 226, 150, ${0.7})`, pxp - 6, pyp - 10, 10, 20);
-      // Projector tripod: a fixed contact point, with three planted feet.
+      box(ctx, 'rgba(255, 226, 150, 0.7)', pxp - 6, pyp - 10, 10, 20);
       box(ctx, '#302A29', pxp - 1, pyp + 10, 3, 38);
       box(ctx, '#302A29', pxp - 18, 516, 38, 4);
       for (let leg = 0; leg < 4; leg++) {
         box(ctx, '#4B3E34', pxp - 3 - leg * 4, pyp + 20 + leg * 8, 4, 9);
         box(ctx, '#4B3E34', pxp + 2 + leg * 4, pyp + 20 + leg * 8, 4, 9);
       }
-      label(ctx, t.beyondArt.films, x + cinema.width / 2, cinema.y + 100, '#FFE9B0', 9, locale, active);
-      label(ctx, t.beyondArt.tools, x + cinema.width / 2, cinema.y + 186, '#F7D7A0', 5, locale, active * 0.9);
     }
   }
-  // Cars: headlights gleam on + model tag fades in as Youssif walks past.
   for (const item of level.landmarks) {
     if (item.kind !== 'car') continue;
     const x = item.x - cameraX;
     if (!onScreen(x, item.width, width, 220)) continue;
     const active = near(playerX, item.x + item.width / 2, 250);
-    const tag = CAR_TAGS.find(([id]) => item.id === id)?.[1] ?? '';
-    if (tag && active > 0.03) label(ctx, tag, x + item.width / 2, item.y - 14, '#FDE68A', 7, locale, active);
     if (active > 0.03) {
       const hx = x + item.width - 16;
       const hy = item.y + item.height - 30;
@@ -267,7 +202,6 @@ function beyondFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, t
       ctx.fill();
     }
   }
-  // Pixel chess king monument with ratings.
   const chess = level.triggers.find((item) => item.id === 'beyond-chess-rating');
   if (chess) {
     const x = chess.x - cameraX;
@@ -286,8 +220,46 @@ function beyondFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, t
       box(ctx, '#F7E6A7', cx - 2, baseY - 154, 4, 6);
       const shine = 0.5 + 0.5 * Math.sin(time * 2.6);
       box(ctx, `rgba(255, 241, 180, ${0.75 * shine * wake})`, cx - 4, baseY - 160, 8, 3);
-      label(ctx, t.beyondArt.chessTop, cx, baseY - 186, '#FDE68A', 7, locale, wake);
-      label(ctx, t.beyondArt.chessSub, cx, baseY - 172, '#F7D7A0', 6, locale, wake);
+    }
+  }
+
+  // Diegetic bobbing pixel "♘ ?" hint bubble above the Golden Chess Knight when Youssif approaches
+  const knight = level.landmarks.find((item) => item.kind === 'knight');
+  if (knight) {
+    const knightCx = knight.x + knight.width / 2;
+    const kx = knightCx - cameraX;
+    const proximity = near(playerX, knightCx, 340);
+    if (proximity > 0.06 && onScreen(kx - 40, 80, width, 100)) {
+      const bob = Math.round(Math.sin(time * 3.8) * 4);
+      const bx = Math.round(kx);
+      const by = Math.round(knight.y - 44 + bob);
+      const bw = 46;
+      const bh = 24;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, proximity * 1.25);
+      // Warm soft glow behind the hint bubble
+      const glow = ctx.createRadialGradient(bx, by, 3, bx, by, 34);
+      glow.addColorStop(0, 'rgba(255, 226, 138, 0.34)');
+      glow.addColorStop(1, 'rgba(255, 226, 138, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(bx - 34, by - 34, 68, 68);
+      // Pixel speech bubble shadow, border, parchment fill & downward pointer tail
+      box(ctx, 'rgba(10, 12, 18, 0.45)', bx - bw / 2 + 2, by - bh / 2 + 2, bw, bh);
+      box(ctx, '#382518', bx - bw / 2, by - bh / 2, bw, bh);
+      box(ctx, '#FFF4D4', bx - bw / 2 + 2, by - bh / 2 + 2, bw - 4, bh - 4);
+      box(ctx, '#FFE196', bx - bw / 2 + 2, by + bh / 2 - 5, bw - 4, 3);
+      // Pointer triangle
+      box(ctx, '#382518', bx - 4, by + bh / 2, 8, 4);
+      box(ctx, '#382518', bx - 2, by + bh / 2 + 4, 4, 2);
+      box(ctx, '#FFF4D4', bx - 2, by + bh / 2 - 1, 4, 4);
+      // Crisp "♘ ?" glyph inside bubble
+      ctx.direction = 'ltr';
+      ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#3B2514';
+      ctx.fillText('♘ ?', bx, by + 0.5);
+      ctx.restore();
     }
   }
 }
@@ -296,13 +268,24 @@ function beyondFx(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, t
 export { label as pixelLabel };
 
 /** Proximity-driven, per-world cinematic props. Drawn after static scenery. */
-export function drawWorldEffects(ctx: Ctx, level: WorldLevel, cameraX: number, width: number, time: number, playerX: number, used: readonly string[], locale: Locale) {
+export function drawWorldEffects(
+  ctx: Ctx,
+  level: WorldLevel,
+  cameraX: number,
+  width: number,
+  time: number,
+  playerX: number,
+  used: readonly string[],
+  locale: Locale,
+  chestOpen = 0,
+) {
   const t = getTranslation(locale);
   switch (level.id) {
     case 'origin': originFx(ctx, level, cameraX, width, time, t, locale, used); break;
-    case 'engine-room': engineFx(ctx, level, cameraX, width, time, playerX, t, locale); break;
-    case 'underground': undergroundFx(ctx, level, cameraX, width, time, playerX, locale); break;
+    case 'engine-room': engineFx(ctx, level, cameraX, width, time, playerX); break;
+    case 'underground': undergroundFx(ctx, level, cameraX, width, time, chestOpen); break;
     case 'showcase': showcaseFx(ctx, level, cameraX, width, time, playerX); break;
-    case 'beyond': beyondFx(ctx, level, cameraX, width, time, playerX, t, locale); break;
+    case 'beyond': beyondFx(ctx, level, cameraX, width, time, playerX); break;
   }
+  drawWorldSigns(ctx, level, cameraX, width, time, locale, playerX, chestOpen);
 }
