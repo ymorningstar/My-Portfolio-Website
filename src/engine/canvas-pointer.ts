@@ -23,7 +23,7 @@ export interface PointerBridgeOptions {
   frame: HTMLElement;
   canvas: HTMLCanvasElement;
   engine: PhysicsEngine;
-  living: LivingWorldController;
+  getLiving: () => LivingWorldController | null;
   getCamera: () => { x: number; zoom: number };
   getElapsed: () => number;
   getLocale: () => Locale;
@@ -37,7 +37,7 @@ export interface PointerBridgeOptions {
 
 /** Handles canvas pointer/touch hit-testing, hover cursors, passive 1-tap CRT mode, and living prop taps. */
 export function bindCanvasInteractions(opts: PointerBridgeOptions): () => void {
-  const { frame, canvas, engine, living } = opts;
+  const { frame, canvas, engine, getLiving } = opts;
   let press: Press | null = null;
 
   const point = (event: PointerEvent) => {
@@ -77,7 +77,7 @@ export function bindCanvasInteractions(opts: PointerBridgeOptions): () => void {
       press = { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'crt' };
       return;
     }
-    if (living.isHoverInteractive(lvl, p.x, p.y, snapshot.player.x + snapshot.player.width / 2, snapshot.player.y + snapshot.player.height, snapshot.isPlayingViolin)) {
+    if (getLiving()?.isHoverInteractive(lvl, p.x, p.y, snapshot.player.x + snapshot.player.width / 2, snapshot.player.y + snapshot.player.height, snapshot.isPlayingViolin)) {
       claimTap(event, { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'living' });
     }
   };
@@ -108,7 +108,7 @@ export function bindCanvasInteractions(opts: PointerBridgeOptions): () => void {
         if (chest) opts.onOpenChest(chest.x, chest.y, chest.width);
       } else if (current.kind === 'living') {
         const snap = engine.getState();
-        const hit = living.tryInteract(
+        const hit = getLiving()?.tryInteract(
           levels[snap.currentBiomeIndex],
           current.wx,
           current.wy,
@@ -135,7 +135,7 @@ export function bindCanvasInteractions(opts: PointerBridgeOptions): () => void {
     const interactive = Boolean(
       (!opts.isChestOpened() && chestHitAt(snapshot, p.x, p.y))
       || interactionAt(snapshot, p.x, p.y)
-      || living.isHoverInteractive(lvl, p.x, p.y, snapshot.player.x + snapshot.player.width / 2, snapshot.player.y + snapshot.player.height, snapshot.isPlayingViolin)
+      || getLiving()?.isHoverInteractive(lvl, p.x, p.y, snapshot.player.x + snapshot.player.width / 2, snapshot.player.y + snapshot.player.height, snapshot.isPlayingViolin)
       || crtHitAt(snapshot, p.x, p.y),
     );
     canvas.style.cursor = interactive ? 'pointer' : 'default';

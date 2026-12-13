@@ -9,13 +9,13 @@ import { audio } from './audio';
 import { drawBiome } from './biomes';
 import { FINALE_PLAZA_X } from './biome-details';
 import { bindCanvasInteractions, syncFinaleAnchor } from './canvas-pointer';
-import { PixelConfettiSystem } from './confetti';
-import { getLoadedAssets, loadCarAssets, loadLivingForWorld, loadWorldExtras, type ExtraWorldId } from './assetLoader';
+import type { PixelConfettiSystem } from './confetti';
+import { getLoadedAssets, loadCarAssets, loadLivingForWorld, loadWorldExtras, markJourneyStarted, type ExtraWorldId } from './assetLoader';
 import { createPhysicsEngine } from './physics';
 import { drawBlock, drawCharacter, drawCoin } from './sprites';
 import { drawWorldEffects } from './world-effects';
 import { drawFloaters, drawParticles, openChestSparks, raycastGroundY, type Floater, type GameInteraction, type Spark } from './effects-render';
-import { LivingWorldController } from './living-worlds';
+import type { LivingWorldController } from './living-worlds';
 import { SpeedAirParticles } from './speed-air';
 
 export type { GameInteraction };
@@ -130,7 +130,18 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     let previousDirection: -1 | 0 | 1 = 0; let directionSince = 0;
     const camera: Camera = { x: 0, zoom: 1, viewWidth: 1 };
 
-    const confetti = new PixelConfettiSystem();
+    let confetti: PixelConfettiSystem | null = null;
+    let confettiPromise: Promise<PixelConfettiSystem> | null = null;
+    const ensureConfetti = () => {
+      if (confetti) return Promise.resolve(confetti);
+      if (!confettiPromise) {
+        confettiPromise = import('./confetti').then(({ PixelConfettiSystem: Ctor }) => {
+          confetti = new Ctor();
+          return confetti;
+        });
+      }
+      return confettiPromise;
+    };
     const speedAir = new SpeedAirParticles();
     chestResetRef.current = () => {
       chestOpened = false;
@@ -142,11 +153,11 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       violinVinePlayed = false;
       towerSfxPlayed.clear();
       garageSfxPlayed = false;
-      living.reset();
-      confetti.clear();
+      living?.reset();
+      confetti?.clear();
     };
     confettiBurstRef.current = () => {
-      confetti.burst(width / Math.max(zoom, 0.1), 240, 62);
+      void ensureConfetti().then((c) => c.burst(width / Math.max(zoom, 0.1), 240, 62));
       audio.playSfx('fireworks');
     };
 
@@ -181,9 +192,14 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     const initialWorldId = EXTRA_WORLD_ORDER[engine.getState().currentBiomeIndex] ?? 'origin';
     void loadLivingForWorld(initialWorldId);
     if (initialWorldId !== 'origin') void loadWorldExtras(initialWorldId);
-    const living = new LivingWorldController({
-      onSfx: (name) => audio.playSfx(name),
-      onDizzy: (duration) => engine.triggerDizzy(duration),
+    let living: LivingWorldController | null = null;
+    let disposed = false;
+    void import('./living-worlds').then(({ LivingWorldController: Ctor }) => {
+      if (disposed) return;
+      living = new Ctor({
+        onSfx: (name) => audio.playSfx(name),
+        onDizzy: (duration) => engine.triggerDizzy(duration),
+      });
     });
 
     // Optional URL deep-link (?w=1..5&x=...) for direct world inspection without affecting default `/` visits.
@@ -242,7 +258,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       frame,
       canvas,
       engine,
-      living,
+      getLiving: () => living,
       getCamera: () => ({ x: cameraX, zoom }),
       getElapsed: () => elapsed,
       getLocale: () => localeRef.current,
@@ -266,7 +282,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       const state = engine.getState();
       const level = levels[state.currentBiomeIndex];
       const t = getTranslation(localeRef.current);
-      if (!journeyFlagRef.current && state.player.x > level.spawn.x + 4) { journeyFlagRef.current = true; cbRef.current.onJourneyStart?.(); }
+      if (!journeyFlagRef.current && state.player.x > level.spawn.x + 4) { journeyFlagRef.current = true; markJourneyStarted(); cbRef.current.onJourneyStart?.(); }
 
       // Progressive lazy warmup for current extras, next world sprites & soundtrack
       const playerCenterX = state.player.x + state.player.width / 2;
@@ -325,20 +341,21 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       }
 
       if (!state.paused) {
-        living.update(dt, elapsed, level, playerCenterX, state.player.y + state.player.height, state.player.facing, state.player.vx, localeRef.current, state.isPlayingViolin);
+        living?.update(dt, elapsed, level, playerCenterX, state.player.y + state.player.height, state.player.facing, state.player.vx, localeRef.current, state.isPlayingViolin);
       }
       const exhibit = exhibitAt(state.worldId, playerCenterX);
       const gateExhibit = state.worldId === 'showcase' && exhibit?.links?.length ? exhibit : null;
       const gateId = gateExhibit?.id ?? '';
       if (gateId !== lastGateId) { lastGateId = gateId; setGate(gateExhibit); }
+      if (state.worldId === 'beyond') void ensureConfetti();
       if (state.flagpole.active && !wasCelebrating) {
-        confetti.burst(width / Math.max(zoom, 0.1), 240, 62);
+        void ensureConfetti().then((c) => c.burst(width / Math.max(zoom, 0.1), 240, 62));
         audio.playSfx('fireworks');
       }
       wasCelebrating = state.flagpole.active;
       const inFinalePlaza = state.worldId === 'beyond' && playerCenterX >= 6420 && (state.flagpole.active || state.flagpole.finished);
-      confetti.setSprinkle(inFinalePlaza);
-      confetti.update(dt, width / Math.max(zoom, 0.1), 240);
+      confetti?.setSprinkle(inFinalePlaza);
+      confetti?.update(dt, width / Math.max(zoom, 0.1), 240);
 
       // Dismiss sky Chess board cleanly if Youssif walks away from the Chess Monument
       if (chessOpenRef.current) {
@@ -397,7 +414,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         if (state.coins >= TOTAL_COINS && !allCoinsCelebrated) {
           allCoinsCelebrated = true;
           audio.playSfx('oneup');
-          confetti.burst(width / Math.max(zoom, 0.1), 240, 52);
+          void ensureConfetti().then((c) => c.burst(width / Math.max(zoom, 0.1), 240, 52));
           cbRef.current.onSecret?.('coins');
           floaters.push({ x: playerCenterX, y: state.player.y - 46, text: `${TOTAL_COINS}/${TOTAL_COINS}!`, born: elapsed, life: 2.6, color: '#FFD84D', note: false });
         }
@@ -418,9 +435,9 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       ctx.imageSmoothingEnabled = false;
       ctx.save();
       ctx.scale(WORLD_SCALE, WORLD_SCALE);
-      drawBiome(ctx, level, cameraX, camera.viewWidth, 640, elapsed, state.flagpole.progress, chestOpenProgress, localeRef.current, () => living.drawBackdropLayer(ctx, level, cameraX, camera.viewWidth));
+      drawBiome(ctx, level, cameraX, camera.viewWidth, 640, elapsed, state.flagpole.progress, chestOpenProgress, localeRef.current, () => living?.drawBackdropLayer(ctx, level, cameraX, camera.viewWidth));
       drawWorldEffects(ctx, level, cameraX, camera.viewWidth, elapsed, playerCenterX, state.usedBlockIds, localeRef.current, chestOpenProgress);
-      living.drawBackgroundLayer(ctx, level, cameraX, camera.viewWidth, elapsed, playerCenterX);
+      living?.drawBackgroundLayer(ctx, level, cameraX, camera.viewWidth, elapsed, playerCenterX);
       for (const block of level.blocks) {
         const x = block.x - cameraX;
         if (x + block.width < -220 || x > camera.viewWidth + 220) continue;
@@ -587,11 +604,11 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       ctx.save();
       ctx.scale(WORLD_SCALE, WORLD_SCALE);
       drawFloaters(ctx, floaters, cameraX, elapsed, localeRef.current, 'notes');
-      living.drawForegroundLayer(ctx, level, cameraX, camera.viewWidth, elapsed);
+      living?.drawForegroundLayer(ctx, level, cameraX, camera.viewWidth, elapsed);
       ctx.restore();
 
       // Multi-shape 8-bit Pixel Confetti rendered crisp in virtual 240p space (Finale + Chess Checkmate!)
-      confetti.draw(ctx);
+      confetti?.draw(ctx);
       if (warp?.phase === 'wipe') {
         const wt = Math.min(1, Math.max(0, (warp.progress * 1.4 - 0.70) / 0.28));
         const radius = Math.max(1, Math.hypot(width / zoom, 240) * Math.abs(wt * 2 - 1));
@@ -606,7 +623,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       if (previousWorld !== state.currentBiomeIndex) { previousWorld = state.currentBiomeIndex; particles = []; floaters = []; speedAir.reset(); }
       if (!canvasRevealed) {
         const assets = getLoadedAssets();
-        const readyNow = Boolean(assets.tiles && assets.characterFrames.length > 0 && (level.id !== 'origin' || assets.living.world1Props.length > 0));
+        const readyNow = Boolean(assets.tiles && assets.characterFrames.length > 0 && living && (level.id !== 'origin' || assets.living.world1Props.length > 0));
         if (readyNow || now - mountAt > 420) {
           canvasRevealed = true;
           canvas.classList.add('game-canvas-ready');
@@ -620,6 +637,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     drawFrame(last);
     raf = requestAnimationFrame(tick);
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
       observer.disconnect();
       unbind();

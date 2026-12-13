@@ -22,6 +22,11 @@ export interface CavernBat {
   y: number;
   vx: number;
   vy: number;
+  launchVx: number;
+  launchVy: number;
+  targetVy: number;
+  waveAmp: number;
+  waveFreq: number;
   facing: -1 | 1;
   state: 'hanging' | 'queued' | 'flying';
   delay: number;
@@ -52,9 +57,10 @@ export interface MomentsState {
 }
 
 const makeBats = (): CavernBat[] => [
-  { perchX: 1350, perchY: 90, x: 1350, y: 90, vx: 0, vy: 0, facing: 1, state: 'hanging', delay: 0 },
-  { perchX: 1408, perchY: 85, x: 1408, y: 85, vx: 0, vy: 0, facing: -1, state: 'hanging', delay: 0.09 },
-  { perchX: 1466, perchY: 92, x: 1466, y: 92, vx: 0, vy: 0, facing: 1, state: 'hanging', delay: 0.18 },
+  // Each bat scatters along a distinct path: left-high, steep-up, and low-fast right
+  { perchX: 1350, perchY: 90, x: 1350, y: 90, vx: 0, vy: 0, launchVx: -185, launchVy: 24, targetVy: -84, waveAmp: 24, waveFreq: 11, facing: -1, state: 'hanging', delay: 0 },
+  { perchX: 1408, perchY: 85, x: 1408, y: 85, vx: 0, vy: 0, launchVx: 112, launchVy: 38, targetVy: -116, waveAmp: 30, waveFreq: 14, facing: 1, state: 'hanging', delay: 0.08 },
+  { perchX: 1466, perchY: 92, x: 1466, y: 92, vx: 0, vy: 0, launchVx: 235, launchVy: 30, targetVy: -38, waveAmp: 34, waveFreq: 16, facing: 1, state: 'hanging', delay: 0.16 },
 ];
 
 export function createMomentsState(): MomentsState {
@@ -136,9 +142,9 @@ export function triggerMomentsTap(
     for (const bat of m.bats) {
       if (bat.state !== 'flying' && Math.hypot(wx - bat.x, wy - (bat.y + 22)) <= 44) {
         bat.state = 'flying';
-        bat.facing = wx <= bat.x ? 1 : -1;
-        bat.vx = bat.facing * 165;
-        bat.vy = -12;
+        bat.facing = bat.launchVx >= 0 ? 1 : -1;
+        bat.vx = bat.launchVx;
+        bat.vy = bat.launchVy;
         helpers.sfx('kick');
         helpers.popup(bat.x, bat.y + 42, locale === 'ar' ? 'شيفت ليلي' : 'Night shift', '#C4B5FD');
         return 'other';
@@ -238,15 +244,15 @@ export function updateMoments(
         bat.delay -= dt;
         if (bat.delay <= 0) {
           bat.state = 'flying';
-          bat.facing = bat.perchX <= playerX ? -1 : 1;
-          bat.vx = bat.facing * 158;
-          bat.vy = 18;
+          bat.facing = bat.launchVx >= 0 ? 1 : -1;
+          bat.vx = bat.launchVx;
+          bat.vy = bat.launchVy;
           helpers.sfx('kick');
         }
       } else if (bat.state === 'flying') {
-        bat.vy += (-56 - bat.vy) * Math.min(1, dt * 3.4);
+        bat.vy += (bat.targetVy - bat.vy) * Math.min(1, dt * 3.4);
         bat.x += bat.vx * dt;
-        bat.y += (bat.vy + Math.sin(time * 12 + bat.perchX) * 28) * dt;
+        bat.y += (bat.vy + Math.sin(time * bat.waveFreq + bat.perchX) * bat.waveAmp) * dt;
       }
     }
   } else if (level.id === 'showcase') {

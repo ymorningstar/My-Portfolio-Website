@@ -7,7 +7,7 @@ import OpeningOverlay from './components/OpeningOverlay';
 import Hud, { type FinaleLedPhase } from './components/Hud';
 import WorldToast from './components/WorldToast';
 import SecretToast, { type SecretId, type SecretToastItem, type ToastKind } from './components/SecretToast';
-import { loadCoreAssets, loadLivingForWorld } from './engine/assetLoader';
+import { loadCoreAssets, loadLivingForWorld, markJourneyStarted } from './engine/assetLoader';
 import './index.css';
 import './components/overlays.css';
 
@@ -168,6 +168,7 @@ function App() {
   // Contact shortcut: smoothly warps Youssif straight to the Final Castle Plaza beneath the sky Contact Form
   const openContact = () => {
     audio.playSfx('pause');
+    markJourneyStarted();
     setActive(null);
     setJourneyStarted(true);
     setWorld(4);
@@ -178,6 +179,7 @@ function App() {
   const selectWorld = (index: number) => {
     audio.unlock();
     audio.playSfx('pipe');
+    markJourneyStarted();
     setActive(null);
     setJourneyStarted(true);
     setWorld(index);
@@ -229,9 +231,11 @@ function App() {
       <OpeningOverlay locale={locale} started={journeyStarted} onContact={openContact} />
       <WorldToast locale={locale} world={world} active={journeyStarted && !active && !activeToast} />
       <SecretToast item={activeToast} locale={locale} />
-      <Suspense fallback={null}>
-        <FinaleOverlay key={runId} anchorRef={finaleAnchorRef} locale={locale} onReplay={replay} />
-      </Suspense>
+      {world >= 3 && (
+        <Suspense fallback={null}>
+          <FinaleOverlay key={runId} anchorRef={finaleAnchorRef} locale={locale} onReplay={replay} />
+        </Suspense>
+      )}
       {active?.type === 'chess' && (
         <Suspense fallback={null}>
           <ChessEasterEgg
