@@ -1,6 +1,6 @@
 import type { WorldLevel } from '../data/levels';
 import { getPaintingExtras, getWorldExtras, type ExtraWorldId } from './assetLoader';
-import { PROP_ZONES, type PropZone } from './living-taps';
+import { PROP_ZONES, propTapBounce, type PropZone } from './living-taps';
 
 type Ctx = CanvasRenderingContext2D;
 const px = (n: number) => Math.round(n);
@@ -378,6 +378,7 @@ export function drawExtraWorldProps(ctx: Ctx, level: WorldLevel, cameraX: number
     const cx = z.x - cameraX;
     const drawW = (img.width / img.height) * z.h;
     if (!onScreen(cx - drawW / 2, drawW, width)) continue;
-    animateProp(ctx, z, img, cx, z.wallY ?? level.groundY + 1, time, playerX);
+    const tapHop = propTapBounce(z.id);
+    animateProp(ctx, z, img, cx, (z.wallY ?? level.groundY + 1) - tapHop, time, playerX);
   }
 }

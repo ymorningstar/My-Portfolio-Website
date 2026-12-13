@@ -1,21 +1,11 @@
 /* Native game chrome: crisp, light, grounded — sky-integrated overlays, zero screen blackouts. */
-.app-shell { position: relative; min-height: 100dvh; direction: ltr; }
-.boot-screen { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; background: linear-gradient(180deg, #4B74C8 0%, #C97FA6 45%, #F39B6D 74%, #FFE9B8 100%); pointer-events: none; }
-.boot-screen-leaving { animation: boot-out 200ms cubic-bezier(.22,1,.36,1) forwards; }
-.boot-mark { display: flex; align-items: center; gap: 4px; opacity: .75; animation: boot-pulse 900ms ease-in-out infinite; }
-.boot-mark i { display: block; width: 5px; height: 18px; background: #fffdf5; box-shadow: 0 1px 0 rgba(10,16,32,.35); }
-.boot-mark i:nth-child(2) { height: 28px; animation-delay: 120ms; }
-.boot-mark i:nth-child(3) { animation-delay: 240ms; }
-.boot-error { position: absolute; bottom: 10%; display: grid; justify-items: center; gap: 12px; padding: 0 24px; color: #fffdf5; text-align: center; text-shadow: 0 1px 0 #0a1020; }
-.boot-error p { font: 500 14px/1.5 var(--font-sans); }
-@keyframes boot-pulse { 0%, 100% { transform: scaleY(.72); opacity: .55; } 50% { transform: scaleY(1); opacity: .85; } }
-@keyframes boot-out { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+.app-shell { position: relative; min-height: 100dvh; direction: ltr; background: transparent; }
 
 /* ---- Opening: typography floating directly in the World 1-1 sky ---- */
 .opening { position: fixed; z-index: 4; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; opacity: 1; transform: translateY(0); transition: opacity .65s cubic-bezier(.4, 0, .2, 1), transform .65s cubic-bezier(.4, 0, .2, 1), visibility .65s; isolation: isolate; }
 .opening-leaving { opacity: 0; transform: translateY(-14px); visibility: hidden; }
 .opening::before { content: ''; position: absolute; z-index: 0; inset: 0 0 auto; height: 58%; background: radial-gradient(ellipse 76% 72% at 50% 28%, rgba(10,16,32,.26), rgba(10,16,32,.08) 56%, transparent 78%); pointer-events: none; }
-.opening-sky { position: relative; z-index: 1; padding: clamp(46px, 9dvh, 110px) 20px 0; text-align: center; animation: opening-in 1.1s ease both; }
+.opening-sky { position: relative; z-index: 1; padding: clamp(46px, 9dvh, 110px) 20px 0; text-align: center; animation: opening-in 320ms cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes opening-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .opening-title { color: #fffdf5; font: 800 clamp(25px, 6.2vw, 54px)/1.05 var(--font-display); letter-spacing: -.035em; text-shadow: -1px -1px 0 rgba(10,16,32,.92), 1px -1px 0 rgba(10,16,32,.92), -1px 1px 0 rgba(10,16,32,.92), 1px 1px 0 rgba(10,16,32,.92), 0 2px 0 rgba(10,16,32,.92), 0 4px 16px rgba(10,16,32,.55); }
 .opening-alias { margin-top: 8px; color: #fffdf5; font: italic clamp(17px, 2.4vw, 22px) var(--font-serif); text-shadow: -1px -1px 0 rgba(10,16,32,.92), 1px -1px 0 rgba(10,16,32,.92), -1px 1px 0 rgba(10,16,32,.92), 1px 1px 0 rgba(10,16,32,.92), 0 2px 0 rgba(10,16,32,.92), 0 4px 16px rgba(10,16,32,.55); }
@@ -97,51 +87,128 @@
   100% { transform: scale(1); }
 }
 
-/* ---- Centered 5-World Glowing Indicator Strip ---- */
+/* ---- Centered 5-World Interactive Stage Strip (Micro-LED Key Rail) ---- */
 .hud-world-strip {
   position: fixed;
   z-index: 20;
   top: max(9px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  width: clamp(250px, 34vw, 440px);
   height: 34px;
-  padding: 0 6px;
-  border: 2px solid rgba(255, 248, 224, .44);
+  padding: 3px;
+  border: 2px solid rgba(255, 248, 224, .46);
   border-bottom-color: rgba(10, 14, 26, .58);
   border-right-color: rgba(10, 14, 26, .42);
   border-radius: 2px;
-  background: rgba(14, 18, 32, .42);
-  box-shadow: 2px 2px 0 rgba(8, 12, 24, .34), inset 1px 1px 0 rgba(255, 250, 232, .14);
-  pointer-events: none;
+  background: rgba(11, 15, 28, .48);
+  box-shadow: 2px 2px 0 rgba(8, 12, 24, .34), inset 1px 1px 0 rgba(255, 250, 232, .12);
+  pointer-events: auto;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
 .hud-world-pip {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  height: 22px;
-  padding: 0 5px;
-  border: 1px solid rgba(255, 248, 224, .18);
+  padding: 0 0 3px;
+  border: 1px solid rgba(255, 248, 224, .1);
   border-radius: 2px;
-  color: rgba(255, 248, 224, .56);
-  font: 700 7.5px/1 var(--font-pixel);
-  opacity: .56;
-  transition: opacity .22s ease, transform .22s cubic-bezier(.34,1.56,.64,1), border-color .22s ease, box-shadow .22s ease, background .22s ease;
+  background: rgba(15, 20, 36, .46);
+  color: rgba(255, 248, 224, .54);
+  font: 700 8.5px/1 var(--font-pixel);
+  text-shadow: 0 1px 0 rgba(6, 10, 20, .7);
+  cursor: pointer;
+  transition: color .2s ease, background .2s ease, border-color .2s ease, transform .14s cubic-bezier(.22,1,.36,1), text-shadow .2s ease;
 }
-.hud-world-pip svg { width: 10px; height: 10px; image-rendering: pixelated; flex: 0 0 10px; }
-.hud-world-done { opacity: .82; color: #FFF3D4; border-color: rgba(255, 232, 168, .35); }
+.hud-world-pip::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--led, #FFD84D);
+  opacity: .14;
+  transition: opacity .22s ease, height .18s ease, box-shadow .22s ease, left .18s ease, right .18s ease;
+}
+.hud-world-pip:hover {
+  background: rgba(25, 33, 56, .66);
+  border-color: rgba(255, 248, 224, .32);
+  color: #FFFDF5;
+}
+.hud-world-pip:hover::after { opacity: .65; box-shadow: 0 0 5px var(--led, #FFD84D); }
+.hud-world-pip:active { transform: scale(.96); }
+.hud-world-pip:focus-visible { outline: 2px solid #FFF3C8; outline-offset: 2px; z-index: 2; }
+.hud-world-done {
+  color: rgba(255, 244, 214, .8);
+  border-color: rgba(255, 248, 224, .18);
+}
+.hud-world-done::after { opacity: .38; }
 .hud-world-active {
+  background: rgba(19, 25, 44, .76);
+  border-color: rgba(255, 248, 224, .34);
+  color: #FFFFFF;
+  text-shadow: 0 0 7px var(--led, #FFD84D), 0 1px 0 #070B14;
+}
+.hud-world-active::after {
+  left: 4px;
+  right: 4px;
+  height: 3px;
   opacity: 1;
-  color: #FFFDF0;
-  border-color: #FFD84D;
-  background: rgba(255, 216, 77, .24);
-  box-shadow: 0 0 10px rgba(255, 216, 77, .55), inset 0 1px 0 rgba(255, 250, 220, .4);
-  transform: scale(1.06);
+  box-shadow: 0 0 8px var(--led, #FFD84D), 0 -2px 6px var(--led, #FFD84D);
+}
+@keyframes hud-led-chase {
+  0%, 100% {
+    background: rgba(12, 16, 28, .48);
+    color: rgba(255, 248, 224, .42);
+    border-color: rgba(255, 248, 224, .1);
+    text-shadow: none;
+  }
+  25%, 55% {
+    background: rgba(26, 35, 60, .86);
+    color: #FFFFFF;
+    border-color: rgba(255, 248, 224, .56);
+    text-shadow: 0 0 9px var(--led, #FFD84D), 0 1px 0 #070B14;
+  }
+}
+@keyframes hud-filament-chase {
+  0%, 100% { opacity: .12; height: 2px; box-shadow: none; }
+  25%, 55% { opacity: 1; height: 3px; left: 3px; right: 3px; box-shadow: 0 0 10px var(--led, #FFD84D), 0 -2px 9px var(--led, #FFD84D); }
+}
+.hud-worlds-cascade .hud-world-pip {
+  animation: hud-led-chase 380ms ease-in-out 5;
+  animation-delay: calc(var(--i, 0) * 65ms);
+}
+.hud-worlds-cascade .hud-world-pip::after {
+  animation: hud-filament-chase 380ms ease-in-out 5;
+  animation-delay: calc(var(--i, 0) * 65ms);
+}
+.hud-worlds-dimmed .hud-world-pip {
+  background: rgba(10, 14, 24, .34);
+  border-color: rgba(255, 248, 224, .07);
+  color: rgba(205, 214, 232, .38);
+  text-shadow: none;
+}
+.hud-worlds-dimmed .hud-world-pip::after {
+  opacity: .07;
+  height: 2px;
+  box-shadow: none;
+}
+.hud-worlds-dimmed .hud-world-pip:hover {
+  color: #FFFDF5;
+  background: rgba(25, 33, 56, .66);
+}
+.hud-worlds-dimmed .hud-world-pip:hover::after {
+  opacity: .72;
+  box-shadow: 0 0 6px var(--led, #FFD84D);
 }
 
 /* ---- HUD: sleek translucent pixel controls matching coin counter footprint ---- */
@@ -346,10 +413,11 @@
   .opening-quote { font-size: 16px; }
   .opening-actions { gap: 8px; }
   .boring-pill { min-height: 40px; padding-inline: 11px; }
-  .hud-coin-counter { min-width: 82px; height: 32px; padding: 0 7px; font-size: 7.5px; }
-  .hud-world-strip { height: 32px; gap: 2px; padding: 0 4px; }
-  .hud-world-pip { height: 21px; padding: 0 4px; gap: 2px; font-size: 7px; }
-  .hud-world-pip svg { width: 9px; height: 9px; flex: 0 0 9px; }
+  .hud-coin-counter { min-width: 78px; height: 32px; padding: 0 6px; font-size: 7.5px; }
+  .hud-world-strip { left: calc(50% - 2px); width: clamp(160px, calc(100vw - 196px), 204px); height: 32px; gap: 3px; padding: 2px; }
+  .hud-world-pip { font-size: 8px; padding-bottom: 3px; }
+  .hud-world-pip::after { left: 4px; right: 4px; }
+  .hud-world-active::after { left: 3px; right: 3px; }
   .hud-pill { height: 32px; min-height: 32px; padding: 0 7px; font-size: 7.5px; }
   .hud-language { min-width: 48px; }
   .hud-audio { width: 30px; }
@@ -404,7 +472,7 @@
   100% { opacity: 0; transform: translate(-50%, -10px) scale(.97); }
 }
 
-/* ---- Secret Retro CRT Television Mode (toggleable via Konami Code or 3× CRT tap) ---- */
+/* ---- Secret Retro CRT Television Mode (toggleable via Konami Code or 1× CRT tap) ---- */
 .app-shell.crt-mode .game-canvas {
   filter: contrast(1.07) saturate(1.13) brightness(1.02);
 }

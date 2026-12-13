@@ -1,7 +1,7 @@
 :root {
   font-family: "Plus Jakarta Sans", sans-serif;
   color: #f8f4e8;
-  background: #101c2c;
+  background: #4B74C8 linear-gradient(180deg, #4B74C8 0%, #C97FA6 45%, #F39B6D 74%, #FFE9B8 100%) fixed;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -38,7 +38,7 @@ body,
 }
 
 html {
-  background: #101c2c;
+  background: #4B74C8 linear-gradient(180deg, #4B74C8 0%, #C97FA6 45%, #F39B6D 74%, #FFE9B8 100%) fixed;
   -webkit-text-size-adjust: 100%;
 }
 

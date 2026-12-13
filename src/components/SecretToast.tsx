@@ -37,8 +37,8 @@ const COPY: Record<ToastKind, { en: Copy; ar: Copy; tone: 'gold' | 'crt' | 'mute
   },
   'crt-on': {
     tone: 'crt',
-    en: { badge: 'EASTER EGG', title: 'RETRO CRT MODE UNLOCKED', sub: 'Konami or 3× CRT tap to toggle off' },
-    ar: { badge: 'سر مخفي', title: 'تم تفعيل وضع شاشة CRT', sub: 'كرر الكونامي أو 3 ضغطات لإلغائه' },
+    en: { badge: 'EASTER EGG', title: 'RETRO CRT MODE UNLOCKED', sub: 'Konami or tap CRT to toggle off' },
+    ar: { badge: 'سر مخفي', title: 'تم تفعيل وضع شاشة CRT', sub: 'كرر الكونامي أو اضغط على التلفزيون لإلغائه' },
   },
   'crt-off': {
     tone: 'muted',

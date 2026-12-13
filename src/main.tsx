@@ -2,14 +2,12 @@ import { lazy, StrictMode, Suspense, useCallback, useEffect, useRef, useState } 
 import { createRoot } from 'react-dom/client';
 import GameCanvas, { type GameCanvasHandle, type GameInteraction } from './engine/GameCanvas';
 import type { Locale } from './data/types';
-import { getTranslation } from './data/i18n';
 import { audio } from './engine/audio';
 import OpeningOverlay from './components/OpeningOverlay';
-import Hud from './components/Hud';
+import Hud, { type FinaleLedPhase } from './components/Hud';
 import WorldToast from './components/WorldToast';
 import SecretToast, { type SecretId, type SecretToastItem, type ToastKind } from './components/SecretToast';
 import { loadCoreAssets, loadLivingForWorld } from './engine/assetLoader';
-import Icon from './components/Icon';
 import './index.css';
 import './components/overlays.css';
 
@@ -56,6 +54,7 @@ function App() {
   const [coins, setCoins] = useState(0);
   const [runId, setRunId] = useState(0);
   const [crtMode, setCrtMode] = useState(false);
+  const [finalePhase, setFinalePhase] = useState<FinaleLedPhase>('none');
   const [activeToast, setActiveToast] = useState<SecretToastItem | null>(null);
   const [active, setActive] = useState<{ type: 'chess' } | null>(null);
   const [muted, setMuted] = useState<boolean>(() => {
@@ -63,8 +62,6 @@ function App() {
     audio.setMuted(initial);
     return initial;
   });
-  const [boot, setBoot] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [bootVisible, setBootVisible] = useState(true);
 
   const enqueueToast = useCallback((kind: ToastKind) => {
     const item: SecretToastItem = { key: ++toastIdRef.current, kind };
@@ -100,13 +97,8 @@ function App() {
   }, [enqueueToast]);
 
   useEffect(() => {
-    let mounted = true;
-    Promise.all([loadCoreAssets(), loadLivingForWorld('origin'), document.fonts.ready]).then(() => {
-      if (mounted) setBoot('ready');
-    }).catch(() => {
-      if (mounted) setBoot('error');
-    });
-    return () => { mounted = false; };
+    void loadCoreAssets();
+    void loadLivingForWorld('origin');
   }, []);
 
   useEffect(() => {
@@ -114,10 +106,10 @@ function App() {
   }, [world]);
 
   useEffect(() => {
-    if (boot !== 'ready') return;
-    const hide = window.setTimeout(() => setBootVisible(false), 220);
-    return () => window.clearTimeout(hide);
-  }, [boot]);
+    if (finalePhase !== 'cascade') return;
+    const timer = window.setTimeout(() => setFinalePhase('off'), 2250);
+    return () => window.clearTimeout(timer);
+  }, [finalePhase]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -179,7 +171,18 @@ function App() {
     setActive(null);
     setJourneyStarted(true);
     setWorld(4);
+    setFinalePhase('cascade');
     gameRef.current?.warpToFinale();
+  };
+
+  const selectWorld = (index: number) => {
+    audio.unlock();
+    audio.playSfx('pipe');
+    setActive(null);
+    setJourneyStarted(true);
+    setWorld(index);
+    setFinalePhase('none');
+    gameRef.current?.teleport(index);
   };
 
   const replay = () => {
@@ -188,8 +191,9 @@ function App() {
     setWorld(0);
     setCoins(0);
     setJourneyStarted(false);
+    setFinalePhase('none');
     setRunId((n) => n + 1);
-    gameRef.current?.teleport(0);
+    gameRef.current?.reset();
   };
 
   return (
@@ -197,44 +201,37 @@ function App() {
       <GameCanvas
         ref={gameRef}
         locale={locale}
-        ready={boot === 'ready'}
+        ready
         chessOpen={active?.type === 'chess'}
         finaleAnchorRef={finaleAnchorRef}
         progressBarRef={progressBarRef}
         onInteraction={openInteraction}
         onChessWalkAway={() => setActive(null)}
+        onFinale={() => setFinalePhase('cascade')}
         onWorldChange={setWorld}
         onCoinsChange={setCoins}
         onJourneyStart={() => setJourneyStarted(true)}
         onSecret={unlockSecret}
         onToggleCrt={toggleCrtMode}
       />
-      {boot === 'ready' && (
-        <Hud
-          locale={locale}
-          muted={muted}
-          coins={coins}
-          world={world}
-          started={journeyStarted}
-          progressBarRef={progressBarRef}
-          onLocale={setLocale}
-          onMute={toggleMute}
-        />
-      )}
-      {boot === 'ready' && (
-        <OpeningOverlay locale={locale} started={journeyStarted} onContact={openContact} />
-      )}
-      {boot === 'ready' && (
-        <WorldToast locale={locale} world={world} active={journeyStarted && !active && !activeToast} />
-      )}
-      {boot === 'ready' && (
-        <SecretToast item={activeToast} locale={locale} />
-      )}
-      {boot === 'ready' && (
-        <Suspense fallback={null}>
-          <FinaleOverlay key={runId} anchorRef={finaleAnchorRef} locale={locale} onReplay={replay} />
-        </Suspense>
-      )}
+      <Hud
+        locale={locale}
+        muted={muted}
+        coins={coins}
+        world={world}
+        started={journeyStarted}
+        finalePhase={finalePhase}
+        progressBarRef={progressBarRef}
+        onLocale={setLocale}
+        onMute={toggleMute}
+        onSelectWorld={selectWorld}
+      />
+      <OpeningOverlay locale={locale} started={journeyStarted} onContact={openContact} />
+      <WorldToast locale={locale} world={world} active={journeyStarted && !active && !activeToast} />
+      <SecretToast item={activeToast} locale={locale} />
+      <Suspense fallback={null}>
+        <FinaleOverlay key={runId} anchorRef={finaleAnchorRef} locale={locale} onReplay={replay} />
+      </Suspense>
       {active?.type === 'chess' && (
         <Suspense fallback={null}>
           <ChessEasterEgg
@@ -249,23 +246,6 @@ function App() {
         </Suspense>
       )}
       {crtMode && <div className="crt-overlay" aria-hidden="true" />}
-      {bootVisible && (
-        <div className={`boot-screen${boot === 'ready' ? ' boot-screen-leaving' : ''}`} role="status" aria-live="polite">
-          <div className="boot-mark" aria-hidden="true"><i /><i /><i /></div>
-          <span className="sr-only">
-            {boot === 'error' ? getTranslation(locale).opening.loadingError : getTranslation(locale).opening.loading}
-          </span>
-          {boot === 'error' && (
-            <div className="boot-error">
-              <p>{getTranslation(locale).opening.loadingError}</p>
-              <button className="pixel-button" onClick={() => window.location.reload()}>
-                <Icon name="replay" />
-                {getTranslation(locale).opening.reload}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

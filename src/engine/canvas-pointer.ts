@@ -35,11 +35,10 @@ export interface PointerBridgeOptions {
   onToggleCrt?: () => void;
 }
 
-/** Handles canvas pointer/touch hit-testing, hover cursors, passive 3-tap CRT mode, and living prop taps. */
+/** Handles canvas pointer/touch hit-testing, hover cursors, passive 1-tap CRT mode, and living prop taps. */
 export function bindCanvasInteractions(opts: PointerBridgeOptions): () => void {
   const { frame, canvas, engine, living } = opts;
   let press: Press | null = null;
-  const crtTapTimes: number[] = [];
 
   const point = (event: PointerEvent) => {
     const bounds = canvas.getBoundingClientRect();
@@ -74,12 +73,12 @@ export function bindCanvasInteractions(opts: PointerBridgeOptions): () => void {
       claimTap(event, { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'chess', interaction });
       return;
     }
-    if (living.isHoverInteractive(lvl, p.x, p.y, snapshot.player.x + snapshot.player.width / 2, snapshot.player.y + snapshot.player.height, snapshot.isPlayingViolin)) {
-      claimTap(event, { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'living' });
-      return;
-    }
     if (crtHitAt(snapshot, p.x, p.y)) {
       press = { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'crt' };
+      return;
+    }
+    if (living.isHoverInteractive(lvl, p.x, p.y, snapshot.player.x + snapshot.player.width / 2, snapshot.player.y + snapshot.player.height, snapshot.isPlayingViolin)) {
+      claimTap(event, { id: event.pointerId, x: event.clientX, y: event.clientY, wx: p.x, wy: p.y, at: performance.now(), kind: 'living' });
     }
   };
 
@@ -94,20 +93,12 @@ export function bindCanvasInteractions(opts: PointerBridgeOptions): () => void {
     const distance = Math.hypot(event.clientX - current.x, event.clientY - current.y);
     const dur = performance.now() - current.at;
     if (isPassiveCrt) {
-      if (distance <= 28 && dur < 320) {
-        const now = performance.now();
-        crtTapTimes.push(now);
-        while (crtTapTimes.length && now - crtTapTimes[0] > 2400) crtTapTimes.shift();
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2;
-          opts.onEmitParticle({ x: current.wx, y: current.wy, vx: Math.cos(a) * 42, vy: Math.sin(a) * 42, born: opts.getElapsed(), color: '#34D399', life: 0.45 });
+      if (distance <= 32 && dur < 600) {
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          opts.onEmitParticle({ x: current.wx, y: current.wy, vx: Math.cos(a) * 52, vy: Math.sin(a) * 52, born: opts.getElapsed(), color: '#34D399', life: 0.52 });
         }
-        if (crtTapTimes.length >= 3) {
-          crtTapTimes.length = 0;
-          opts.onToggleCrt?.();
-        } else {
-          audio.playSfx('kick');
-        }
+        opts.onToggleCrt?.();
       }
       return;
     }

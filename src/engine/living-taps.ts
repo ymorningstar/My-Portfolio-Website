@@ -162,12 +162,28 @@ export const PROP_ZONES: readonly PropZone[] = [
   { id: 'x-chesstable', world: 'beyond', x: 5390, y: 494, rx: 50, ry: 26, frame: 4, h: 52, popup: '2490 Elo warm-up', popupAr: 'تسخين قبل اللغز', color: '#FCD34D', sfx: 'vine', sparkKind: 'star', sparkColors: ['#FCD34D', '#FFF7DC'], count: 5, gravity: 0 },
 ];
 
+const propTapTimes = new Map<string, number>();
+
+export function recordPropTap(id: string) {
+  propTapTimes.set(id, typeof performance !== 'undefined' ? performance.now() : Date.now());
+}
+
+/** Smooth single-arc Nintendo hop offset (in world pixels) when any interactive prop is tapped. */
+export function propTapBounce(id: string, maxHop = 9): number {
+  const tappedAt = propTapTimes.get(id);
+  if (tappedAt === undefined) return 0;
+  const dt = ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tappedAt) / 1000;
+  if (dt < 0 || dt > 0.34) return 0;
+  return Math.sin((dt / 0.34) * Math.PI) * maxHop;
+}
+
 export function matchPropZone(world: WorldId, wx: number, wy: number): PropZone | undefined {
   return PROP_ZONES.find((z) => z.world === world && Math.abs(wx - z.x) <= z.rx && Math.abs(wy - z.y) <= z.ry);
 }
 
 /** Fires celebratory particles, popup label, and sound when a user taps/clicks a living prop. */
 export function triggerPropZone(z: PropZone, helpers: LivingHelpers, locale: Locale = 'en'): string {
+  recordPropTap(z.id);
   helpers.sfx(z.sfx);
   let label = locale === 'ar' && z.popupAr ? z.popupAr : z.popup;
   if (z.id === 'x-clock') {

@@ -36,6 +36,7 @@ interface GameCanvasProps {
 }
 export interface GameCanvasHandle {
   teleport: (worldIndex: number) => void;
+  reset: () => void;
   warpToFinale: () => void;
   fireConfetti: () => void;
   setPaused: (paused: boolean) => void;
@@ -69,14 +70,15 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
 
   useImperativeHandle(ref, () => ({
     teleport: (worldIndex) => {
+      journeyFlagRef.current = true;
+      cameraWarpRef.current = true;
+      engineRef.current?.teleport(worldIndex);
+    },
+    reset: () => {
       journeyFlagRef.current = false;
       cameraWarpRef.current = true;
-      if (worldIndex === 0) {
-        chestResetRef.current?.();
-        engineRef.current?.resetRun();
-      } else {
-        engineRef.current?.teleport(worldIndex);
-      }
+      chestResetRef.current?.();
+      engineRef.current?.resetRun();
     },
     warpToFinale: () => {
       journeyFlagRef.current = true;

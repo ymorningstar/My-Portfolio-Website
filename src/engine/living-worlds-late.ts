@@ -1,6 +1,7 @@
 import type { WorldLevel } from '../data/levels';
 import type { LivingAssets } from './assetLoader';
 import type { SfxName } from './audio';
+import { propTapBounce } from './living-taps';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -227,26 +228,27 @@ export function drawLateWorldProps(
     // Marble pedestal golden trophy with crisp 4-point pixel shine
     const trophyX = 2175 - cameraX;
     if (onScreen(trophyX - 50, 100, width)) {
-      helpers.drawGrounded(ctx, trophy, trophyX, gY, 134);
+      const tHop = propTapBounce('trophy');
+      helpers.drawGrounded(ctx, trophy, trophyX, gY - tHop, 134);
       const pulse = 0.4 + 0.6 * Math.abs(Math.sin(time * 3.1));
       const glintBoost = time - state.trophyFlashAt < 0.9 ? 1 : 0.45 * pulse;
       ctx.globalAlpha = glintBoost;
       ctx.fillStyle = '#FFF9D8';
-      ctx.fillRect(px(trophyX - 10), px(gY - 116), 12, 2);
-      ctx.fillRect(px(trophyX - 5), px(gY - 121), 2, 12);
+      ctx.fillRect(px(trophyX - 10), px(gY - 116 - tHop), 12, 2);
+      ctx.fillRect(px(trophyX - 5), px(gY - 121 - tHop), 2, 12);
       ctx.globalAlpha = 1;
     }
     // Artist easel canvas
     const easelX = 3440 - cameraX;
     if (onScreen(easelX - 60, 120, width)) {
-      helpers.drawGrounded(ctx, easel, easelX, gY, 148);
+      helpers.drawGrounded(ctx, easel, easelX, gY - propTapBounce('easel'), 148);
     }
     // Vintage brass gramophone (subtly vibrates as Youssif walks past!)
     const gramX = 4740 - cameraX;
     if (onScreen(gramX - 60, 120, width)) {
       const active = Math.abs(playerX - 4740) < 210;
       const wobble = active ? Math.sin(time * 28) * 1.4 : 0;
-      helpers.drawGrounded(ctx, gramophone, gramX + wobble, gY, 132);
+      helpers.drawGrounded(ctx, gramophone, gramX + wobble, gY - propTapBounce('gramophone'), 132);
     }
     return;
   }
@@ -256,35 +258,36 @@ export function drawLateWorldProps(
     // Open violin case right beside the Violin Grove spot
     const vcX = 1155 - cameraX;
     if (onScreen(vcX - 60, 120, width)) {
-      helpers.drawGrounded(ctx, violinCase, vcX, gY, 56);
+      helpers.drawGrounded(ctx, violinCase, vcX, gY - propTapBounce('violin-case'), 56);
     }
     // Cinema popcorn cart
     const popX = 1740 - cameraX;
     if (onScreen(popX - 60, 120, width)) {
-      helpers.drawGrounded(ctx, popcornCart, popX, gY, 134);
+      helpers.drawGrounded(ctx, popcornCart, popX, gY - propTapBounce('popcorn'), 134);
     }
     // Director's chair & clapperboard
     const dirX = 2200 - cameraX;
     if (onScreen(dirX - 60, 120, width)) {
-      helpers.drawGrounded(ctx, directorChair, dirX, gY, 96);
+      helpers.drawGrounded(ctx, directorChair, dirX, gY - propTapBounce('clapper'), 96);
     }
     // Retro 1960s red gas pump beside the Pixel Garage apron with glowing glass globe halo
     const pumpX = 4215 - cameraX;
     if (onScreen(pumpX - 60, 120, width)) {
+      const pHop = propTapBounce('gas-pump');
       const gx = pumpX;
-      const gy = gY - 128;
+      const gy = gY - 128 - pHop;
       const pulse = 0.85 + 0.15 * Math.sin(time * 2.4);
       const halo = ctx.createRadialGradient(gx, gy, 4, gx, gy, 48);
       halo.addColorStop(0, `rgba(255, 224, 152, ${0.38 * pulse})`);
       halo.addColorStop(1, 'rgba(255, 224, 152, 0)');
       ctx.fillStyle = halo;
       ctx.fillRect(px(gx - 48), px(gy - 48), 96, 96);
-      helpers.drawGrounded(ctx, gasPump, pumpX, gY, 146);
+      helpers.drawGrounded(ctx, gasPump, pumpX, gY - pHop, 146);
     }
     // Cozy woven cat bed & milk bowl warmly placed beside the Final Castle steps
     const bedX = 6715 - cameraX;
     if (onScreen(bedX - 60, 120, width)) {
-      helpers.drawGrounded(ctx, catBed, bedX, gY, 46);
+      helpers.drawGrounded(ctx, catBed, bedX, gY - propTapBounce('cat-bed'), 46);
     }
     // Blinking owls perched flush on twilight streetlamp caps (`offset 460 + i * 760 + 15`)
     helpers.drawOwlOnLamp(ctx, assets.owlFrames, 1235, gY - 118, cameraX, width, time, 1.3);

@@ -289,13 +289,13 @@ function drawCrtSign(ctx: Ctx, exhibit: Exhibit, screenX: number, groundY: numbe
   drawSignBeacon(ctx, W / 2 - 22, -H - 11 + pop, theme, wake, time);
   const layout = buildLayout(ctx, exhibit, lang, W - 44, 104, theme);
   drawLayout(ctx, layout, -W / 2 + 22, top + 25 + pop, W - 44, lang, theme.shadow);
-  // Lower CRT control console strip
+  // Lower CRT control console strip (power/CRT phosphor button glows softly on standby)
   box(ctx, '#10201A', -W / 2 + 20, -124, W - 40, 14);
-  box(ctx, red ? '#C95E62' : '#53C48A', -W / 2 + 25, -119, 6, 4);
+  box(ctx, red ? '#FCA5A5' : '#34D399', -W / 2 + 25, -119, 10, 4);
   for (let i = 0; i < 3; i++) box(ctx, '#243A30', W / 2 - 52 + i * 10, -120, 6, 6);
   box(ctx, '#0B1410', -W / 2 + 28, -18, 16, 18);
   box(ctx, '#0B1410', W / 2 - 44, -18, 16, 18);
-  if (Math.sin(time * 5.5) > 0) box(ctx, theme.beacon, W / 2 - 24, -120, 4, 4);
+  if (Math.sin(time * 5.5) > -0.25) box(ctx, theme.beacon, W / 2 - 24, -120, 5, 5);
   ctx.restore();
 }
 
