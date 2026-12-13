@@ -87,10 +87,13 @@ try {
     try {
       const track = links.find((link) => asset.title.test(link.text));
       if (!track) throw new Error(`track “${asset.title.source}” was not found on the album page`);
-      const trackPage = await fetchPage(track.url);
-      const mp3Link = [...trackPage.matchAll(/(?:href|src)=["']([^"']+\.mp3(?:\?[^"']*)?)["']/gi)][0];
-      if (!mp3Link?.[1]) throw new Error(`no direct MP3 link was found at ${track.url}`);
-      const response = await fetchResource(new URL(decodeHtml(mp3Link[1]), track.url));
+      const trackPage = (await fetchPage(track.url)).slice(0, 2_000_000);
+      // Linear single-pass scan (no nested quantifiers) to avoid catastrophic backtracking on hostile pages.
+      const mp3Href = [...trackPage.matchAll(/(?:href|src)=["']([^"']+)["']/gi)]
+        .map((match) => match[1])
+        .find((href) => /\.mp3(?:\?|$)/i.test(href));
+      if (!mp3Href) throw new Error(`no direct MP3 link was found at ${track.url}`);
+      const response = await fetchResource(new URL(decodeHtml(mp3Href), track.url));
       if ((response.headers.get('content-type') ?? '').includes('text/html')) throw new Error('the download returned HTML instead of audio');
       const bytes = Buffer.from(await response.arrayBuffer());
       if (!isMp3(bytes)) throw new Error('the server did not return a valid MP3 file');

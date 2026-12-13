@@ -1,5 +1,5 @@
 # Project: Youssif Abdelfattah ("Youssif Morningstar") Interactive Mario Portfolio
-Live: https://youssif.is-a.dev | Repo: ymorningstar/ymorningstar.github.io (GitHub Pages, base: '/')
+Live: https://youssif.is-a.dev | Repo: ymorningstar/My-Portfolio-Website (GitHub Pages, base: '/')
 
 ## Non-Negotiable Architecture Rules
 - Stack: Vite + React 19 + TypeScript (strict), HTML5 Canvas 60FPS (`imageSmoothingEnabled = false`), `howler`, `chess.js`, `react-chessboard`.

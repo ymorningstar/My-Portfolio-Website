@@ -267,6 +267,7 @@ export default function ContactForm({ locale, compact = false }: Props) {
               tabIndex={-1}
               autoComplete="off"
               name="_honey"
+              aria-label="Leave this field empty"
             />
           </label>
           {notice && <p className="contact-notice" role="alert"><Icon name="alert" />{notice}</p>}

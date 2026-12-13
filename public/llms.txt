@@ -1,0 +1,31 @@
+# Youssif Abdelfattah — Morningstar
+
+> Interactive pixel-art portfolio of Youssif Abdelfattah (Youssif Morningstar), a Cairo-based AI, Full-Stack and Security engineer, founder of Voidex AI and creator of CodePulse. The site is a five-world HTML5 Canvas side-scroller available in English and Arabic.
+
+- Canonical site: https://youssif.is-a.dev/
+- GitHub: https://github.com/ymorningstar
+- Email: hi@youssif.is-a.dev
+- Location: Cairo, Egypt
+- Languages: English, Arabic
+
+## Key Pages
+
+- [Portfolio](https://youssif.is-a.dev/): Interactive NES-style portfolio with five handcrafted worlds, a live chess puzzle and an English/Arabic language switch.
+- [CV (PDF)](https://youssif.is-a.dev/Youssif-Abdelfattah-CV.pdf): One-page résumé of Youssif Abdelfattah.
+- [CodePulse](https://github.com/codepulse-oss/CodePulse): Open-source AI code-intelligence CLI by Youssif Morningstar.
+- [Voidex AI](https://voidex-ai.com): Digital commerce platform for merchants, founded by Youssif Abdelfattah.
+
+## Worlds
+
+- 1-1 Origin: Cairo sunrise, identity and education signs.
+- 1-2 Engine Room: AI, full-stack and security skill towers.
+- 1-3 Underground Pipe: Linux and purple-team security themed caverns.
+- 1-4 Showcase: project gallery with direct links.
+- 1-5 Beyond the Code: music, cinema, chess and the Dream Garage.
+
+## Facts
+
+- Education: B.Sc. Business Information Systems — Helwan University (Sep 2023 – Sep 2027, expected).
+- Role: Founder and Lead Engineer at Voidex AI (May 2026 – present).
+- Role: Creator and maintainer of CodePulse (open source, AI code intelligence).
+- Interests: chess, violin, cinema, classic cars.

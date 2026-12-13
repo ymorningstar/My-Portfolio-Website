@@ -119,7 +119,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     let lastCoins = 0;
     let violinVinePlayed = false;
     const towerSfxPlayed = new Set<string>();
-    const carSfxPlayed = new Set<string>();
+    let garageSfxPlayed = false;
     const blockBounce = new Map<string, number>();
     let wasGrounded = true; let previousVy = 0;
     let previousDirection: -1 | 0 | 1 = 0; let directionSince = 0;
@@ -135,7 +135,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       cbRef.current.onCoinsChange?.(0);
       violinVinePlayed = false;
       towerSfxPlayed.clear();
-      carSfxPlayed.clear();
+      garageSfxPlayed = false;
       living.reset();
       confetti.clear();
     };
@@ -384,14 +384,13 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         }
       }
 
-      // World 1-5: subtle vine SFX when Dream Garage car headlights illuminate on first approach
-      if (state.worldId === 'beyond') {
-        for (const car of level.landmarks) {
-          if (car.kind !== 'car' || carSfxPlayed.has(car.id)) continue;
-          if (Math.abs(playerCenterX - (car.x + car.width / 2)) < 185) {
-            carSfxPlayed.add(car.id);
-            audio.playSfx('vine');
-          }
+      // World 1-5: one soft chime when Youssif first steps into the whole Dream Garage (was per-car 'vine' spam).
+      if (state.worldId === 'beyond' && !garageSfxPlayed) {
+        const cars = level.landmarks.filter((item) => item.kind === 'car');
+        const first = cars[0], last = cars[cars.length - 1];
+        if (first && last && playerCenterX >= first.x - 170 && playerCenterX <= last.x + last.width + 60) {
+          garageSfxPlayed = true;
+          audio.playSfx('powerup-appears');
         }
       }
 
