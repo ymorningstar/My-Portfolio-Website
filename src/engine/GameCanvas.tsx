@@ -10,11 +10,11 @@ import { drawBiome } from './biomes';
 import { FINALE_PLAZA_X } from './biome-details';
 import { bindCanvasInteractions, syncFinaleAnchor } from './canvas-pointer';
 import { PixelConfettiSystem } from './confetti';
-import { loadCarAssets, loadLivingForWorld, loadWorldExtras, type ExtraWorldId } from './assetLoader';
+import { getLoadedAssets, loadCarAssets, loadLivingForWorld, loadWorldExtras, type ExtraWorldId } from './assetLoader';
 import { createPhysicsEngine } from './physics';
 import { drawBlock, drawCharacter, drawCoin } from './sprites';
 import { drawWorldEffects } from './world-effects';
-import { drawFloaters, drawParticles, raycastGroundY, type Floater, type GameInteraction, type Spark } from './effects-render';
+import { drawFloaters, drawParticles, openChestSparks, raycastGroundY, type Floater, type GameInteraction, type Spark } from './effects-render';
 import { LivingWorldController } from './living-worlds';
 import { SpeedAirParticles } from './speed-air';
 
@@ -98,8 +98,10 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
     const canvas = canvasRef.current;
     const frame = frameRef.current;
     if (!canvas || !frame) return;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
+    let canvasRevealed = false;
+    const mountAt = performance.now();
     let width = 1; let height = 1; let zoom = 1;
     let raf = 0;
     let last = performance.now();
@@ -153,22 +155,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       chestOpened = true;
       audio.playSfx('powerup-appears');
       cbRef.current.onSecret?.('hacker');
-      const cx = chestX + chestW / 2;
-      const cy = chestY + 20;
-      const colors = ['#FFF8DC', '#FFE38E', '#FFD25A', '#F5B841', '#A7F3D0'];
-      for (let i = 0; i < 22; i++) {
-        const angle = -Math.PI * 0.92 + (i / 21) * Math.PI * 0.84;
-        const speed = 55 + (i % 5) * 22;
-        particles.push({
-          x: cx + ((i % 5) - 2) * 5,
-          y: cy,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 35,
-          born: elapsed,
-          color: colors[i % colors.length] ?? '#FFE38E',
-          life: 0.95 + (i % 3) * 0.12,
-        });
-      }
+      particles.push(...openChestSparks(chestX, chestY, chestW, elapsed));
     };
 
     const engine = createPhysicsEngine({
@@ -267,10 +254,9 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       onToggleCrt: () => cbRef.current.onToggleCrt?.(),
     });
 
-    const draw = (now: number) => {
+    const drawFrame = (now: number) => {
       if (hiddenPaused) {
         last = now;
-        raf = requestAnimationFrame(draw);
         return;
       }
       const dt = Math.min(Math.max(0, (now - last) / 1000), 0.05);
@@ -339,7 +325,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       }
 
       if (!state.paused) {
-        living.update(dt, elapsed, level, playerCenterX, state.player.y + state.player.height, state.player.facing, state.player.vx, localeRef.current);
+        living.update(dt, elapsed, level, playerCenterX, state.player.y + state.player.height, state.player.facing, state.player.vx, localeRef.current, state.isPlayingViolin);
       }
       const exhibit = exhibitAt(state.worldId, playerCenterX);
       const gateExhibit = state.worldId === 'showcase' && exhibit?.links?.length ? exhibit : null;
@@ -466,28 +452,42 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       }
       if (wasGrounded && !state.player.grounded && state.player.vy < 0) squash = 1.045;
       squash += (1 - squash) * (1 - Math.exp(-dt * 15));
-      // Harmonized Mix: ~25% crisp grounded running heel dust behind boots (keeping shadow clear) + ~75% subtle pale-ash air motes around Youssif's height
+      // Blended dust: classic slow randomized ash-gray air motes (~68%) + punchy grounded heel puffs & subtle sprint wisps (~32%)
       const speedRatio = Math.min(1, Math.abs(state.player.vx) / 235);
-      if (state.player.grounded && speedRatio > 0.22) {
+      if (state.player.grounded && speedRatio > 0.16) {
         stepTimer += dt;
-        const interval = 0.26 - speedRatio * 0.14;
+        const interval = 0.20 - speedRatio * 0.13;
         if (stepTimer >= interval) {
           stepTimer = 0;
           const dir = state.player.vx !== 0 ? Math.sign(state.player.vx) : state.player.facing;
           particles.push({
-            x: state.player.x + 16 - dir * 16,
-            y: state.player.y + state.player.height - 3,
-            vx: -dir * (18 + speedRatio * 28),
-            vy: -12 - speedRatio * 10,
+            x: state.player.x + 16 - dir * 13,
+            y: state.player.y + state.player.height - 2,
+            vx: -dir * (24 + speedRatio * 42),
+            vy: -14 - speedRatio * 18,
             born: elapsed,
-            color: '#DFD8C8',
-            life: 0.22 + speedRatio * 0.14,
-            size: 3,
-            alpha: 0.28 + speedRatio * 0.34,
+            color: speedRatio > 0.65 ? '#FFF3D6' : '#E4DECF',
+            life: 0.25 + speedRatio * 0.20,
+            size: speedRatio > 0.72 ? 4 : 3,
+            alpha: 0.45 + speedRatio * 0.42,
           });
+          if (speedRatio > 0.56 && Math.floor(elapsed * 12) % 2 === 0) {
+            particles.push({
+              x: state.player.x + 16 - dir * 16,
+              y: state.player.y + state.player.height - 14 - (Math.round(elapsed * 20) % 16),
+              vx: -dir * (48 + speedRatio * 56),
+              vy: -3,
+              born: elapsed,
+              color: 'rgba(232, 234, 240, 0.85)',
+              life: 0.17 + speedRatio * 0.10,
+              size: Math.round(4 + speedRatio * 3),
+              streak: true,
+              alpha: 0.24 + speedRatio * 0.28,
+            });
+          }
         }
       } else {
-        stepTimer = 0.2;
+        stepTimer = 0.16;
       }
       wasGrounded = state.player.grounded;
       previousVy = state.player.vy;
@@ -532,9 +532,8 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         violinVinePlayed = false;
       }
       floaters = floaters.filter((item) => elapsed - item.born < item.life);
-      // Draw non-note stat/coin text floaters + subtle classic ash-gray drifting motes around Youssif's height inside 640p world space.
+      // Draw non-note stat/coin text floaters inside 640p world space.
       drawFloaters(ctx, floaters, cameraX, elapsed, localeRef.current, 'text');
-      speedAir.updateAndDraw(ctx, state.player.x, state.player.y, state.player.height, state.player.vx, cameraX, dt, elapsed);
       ctx.restore();
 
       // Hold-direction subtle edge ripple
@@ -553,6 +552,7 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
       }
       previousDirection = state.direction;
       particles = particles.filter((p) => elapsed - p.born < p.life);
+      speedAir.updateAndDraw(ctx, state.player.vx, cameraX, camera.viewWidth, level.groundY, WORLD_SCALE, dt, elapsed);
       drawParticles(ctx, particles, cameraX, elapsed);
 
       const playerCenter = (playerCenterX - cameraX) * WORLD_SCALE;
@@ -604,9 +604,21 @@ const GameCanvas = forwardRef<GameCanvasHandle, GameCanvasProps>(function GameCa
         ctx.fill('evenodd');
       }
       if (previousWorld !== state.currentBiomeIndex) { previousWorld = state.currentBiomeIndex; particles = []; floaters = []; speedAir.reset(); }
-      raf = requestAnimationFrame(draw);
+      if (!canvasRevealed) {
+        const assets = getLoadedAssets();
+        const readyNow = Boolean(assets.tiles && assets.characterFrames.length > 0 && (level.id !== 'origin' || assets.living.world1Props.length > 0));
+        if (readyNow || now - mountAt > 420) {
+          canvasRevealed = true;
+          canvas.classList.add('game-canvas-ready');
+        }
+      }
     };
-    raf = requestAnimationFrame(draw);
+    const tick = (now: number) => {
+      drawFrame(now);
+      raf = requestAnimationFrame(tick);
+    };
+    drawFrame(last);
+    raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();

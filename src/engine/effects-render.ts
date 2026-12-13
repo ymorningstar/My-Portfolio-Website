@@ -119,6 +119,26 @@ export function drawFloaters(
   ctx.globalAlpha = 1;
 }
 
+/** Generates the celebratory emerald & golden burst when the World 1-3 treasure chest opens. */
+export function openChestSparks(chestX: number, chestY: number, chestW: number, elapsed: number): Spark[] {
+  const cx = chestX + chestW / 2;
+  const cy = chestY + 20;
+  const colors = ['#FFF8DC', '#FFE38E', '#FFD25A', '#F5B841', '#A7F3D0'];
+  return Array.from({ length: 22 }, (_, i) => {
+    const angle = -Math.PI * 0.92 + (i / 21) * Math.PI * 0.84;
+    const speed = 55 + (i % 5) * 22;
+    return {
+      x: cx + ((i % 5) - 2) * 5,
+      y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 35,
+      born: elapsed,
+      color: colors[i % colors.length] ?? '#FFE38E',
+      life: 0.95 + (i % 3) * 0.12,
+    };
+  });
+}
+
 /** Firework shards & running speed-dust trails; all coordinates snap cleanly to the pixel grid. */
 export function drawParticles(ctx: Ctx, items: readonly Spark[], cameraX: number, elapsed: number) {
   for (const p of items) {

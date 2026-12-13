@@ -1,7 +1,7 @@
 const LOCALES = ['en', 'ar'] as const;
 export type Locale = (typeof LOCALES)[number];
 
-export const WORLD_IDS = [
+const WORLD_IDS = [
   'origin',
   'engine-room',
   'underground',

@@ -57,7 +57,6 @@ const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
 let loaded: Promise<GameAssets> | null = null;
 let currentAssets: GameAssets = { tiles: null, characterFrames: [], carFrames: [], living: emptyLiving() };
 let carFramesPromise: Promise<HTMLCanvasElement[]> | null = null;
-let livingPromise: Promise<LivingAssets> | null = null;
 const livingWorldPromises = new Map<ExtraWorldId, Promise<void>>();
 const extraProps = new Map<string, HTMLCanvasElement[]>();
 const extraPromises = new Map<string, Promise<HTMLCanvasElement[]>>();
@@ -199,18 +198,6 @@ export function loadCoreAssets(): Promise<GameAssets> {
   return loaded;
 }
 
-export function loadLivingAssets(): Promise<LivingAssets> {
-  if (livingPromise) return livingPromise;
-  livingPromise = Promise.all([
-    loadLivingForWorld('origin'),
-    loadLivingForWorld('engine-room'),
-    loadLivingForWorld('underground'),
-    loadLivingForWorld('showcase'),
-    loadLivingForWorld('beyond'),
-  ]).then(() => currentAssets.living);
-  return livingPromise;
-}
-
 export function loadWorldExtras(worldId: ExtraWorldId): Promise<HTMLCanvasElement[]> {
   const existing = extraPromises.get(worldId);
   if (existing) return existing;
@@ -311,4 +298,9 @@ export const TARGET_IDLE_HEIGHT = 52;
 export function getCharacterScale() {
   const idle = currentAssets.characterFrames[0];
   return idle?.height ? TARGET_IDLE_HEIGHT / idle.height : 1;
+}
+
+if (typeof document !== 'undefined') {
+  void loadCoreAssets();
+  void loadLivingForWorld('origin');
 }

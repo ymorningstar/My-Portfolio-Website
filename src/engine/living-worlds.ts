@@ -7,7 +7,9 @@ import {
   createLateWorldState,
   drawCatCompanion,
   drawLateWorldProps,
+  drawViolinBird,
   updateLateWorlds,
+  updateViolinBird,
   type LateWorldState,
   type LivingHelpers,
   type LivingPopup,
@@ -118,7 +120,7 @@ export class LivingWorldController {
     return handleLivingTap({ level, wx, wy, playerX, playerY, isPlayingViolin, locale, airplane: this.airplane, drone: this.drone, late: this.late, moments: this.moments, birds: this.birds, stars: this.stars }, time, this.helpers());
   }
 
-  update(dt: number, time: number, level: WorldLevel, playerX: number, playerY: number, playerFacing: -1 | 1, playerVx: number, locale: Locale = 'en') {
+  update(dt: number, time: number, level: WorldLevel, playerX: number, playerY: number, playerFacing: -1 | 1, playerVx: number, locale: Locale = 'en', isPlayingViolin = false) {
     if (level.id !== this.lastWorld) {
       this.lastWorld = level.id;
       this.sparks = [];
@@ -148,6 +150,7 @@ export class LivingWorldController {
     else if (level.id === 'engine-room') this.updateEngineRoom(dt, time, playerX);
     else if (level.id === 'underground') this.updateUnderground(dt, time, playerX);
     else updateLateWorlds(this.late, level.id, dt, time, playerX, playerFacing, playerVx, this.helpers());
+    updateViolinBird(this.late, level.id, isPlayingViolin, playerX, playerY, playerFacing, dt);
 
     updateMoments(this.moments, this.late, level, dt, time, playerX, locale, this.helpers());
     this.late.cat.pouncePhase = this.moments.catPounce;
@@ -611,6 +614,9 @@ export class LivingWorldController {
       ctx.fillStyle = '#ECFDF5';
       ctx.fillRect(px(gx - 38), px(scanY + 1), 76, 2);
     }
+
+    // Violin songbird perched on Youssif's violin scroll
+    drawViolinBird(ctx, assets, this.late, level.id, cameraX, width, time, this.helpers());
 
     // Environmental micro-particles (sakura petals, contrail puffs, steam, popcorn, gramophone notes, sparks)
     for (const s of this.sparks) {

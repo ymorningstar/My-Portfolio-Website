@@ -1,5 +1,5 @@
 import type { Locale, WorldId } from '../data/types';
-import type { LivingHelpers } from './living-worlds-late';
+import type { LivingHelpers } from './living-types';
 
 export interface TappableBird {
   world: WorldId;

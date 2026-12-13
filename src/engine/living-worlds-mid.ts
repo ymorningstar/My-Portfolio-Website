@@ -1,7 +1,7 @@
 import type { WorldLevel } from '../data/levels';
 import type { Locale } from '../data/types';
 import type { LivingAssets } from './assetLoader';
-import type { LateWorldState, LivingHelpers } from './living-worlds-late';
+import type { LateWorldState, LivingHelpers } from './living-types';
 import { isMomentsHover, triggerMomentsTap, type MomentsState } from './living-moments';
 import { matchPropZone, triggerPropZone, type TappableBird } from './living-taps';
 
@@ -25,6 +25,8 @@ export interface LivingTapContext {
 export function checkLivingHover(c: LivingTapContext): boolean {
   const gY = c.level.groundY;
   if (c.level.id === 'beyond' && c.late.cat.initialized && Math.hypot(c.wx - c.late.cat.x, c.wy - (gY - 26)) <= 52) return true;
+  const vb = c.late.violinBird;
+  if (c.level.id === 'beyond' && vb.phase === 'perched' && Math.hypot(c.wx - vb.x, c.wy - (vb.y - 10)) <= 30) return true;
   if (c.level.id === 'beyond' && c.isPlayingViolin && Math.hypot(c.wx - c.playerX, c.wy - (c.playerY - 68)) <= 52) return true;
   if (c.level.id === 'engine-room' && (c.drone.phase === 'swoop' || c.drone.phase === 'scan' || c.drone.phase === 'zip') && Math.hypot(c.wx - c.drone.x, c.wy - c.drone.y) <= 54) return true;
   if (c.level.id === 'origin' && c.airplane.active && Math.hypot(c.wx - c.airplane.x, c.wy - c.airplane.y) <= 74) return true;
@@ -59,7 +61,16 @@ export function handleLivingTap(c: LivingTapContext, time: number, helpers: Livi
     }
     return 'cat';
   }
-  // 2. Tap Violin Youssif in World 1-5 -> golden musical note flourish!
+  // 2. Tap perched Violin Songbird or Violin Youssif in World 1-5 -> musical flourish!
+  const vb = c.late.violinBird;
+  if (c.level.id === 'beyond' && vb.phase === 'perched' && Math.hypot(c.wx - vb.x, c.wy - (vb.y - 10)) <= 32) {
+    helpers.sfx('vine');
+    helpers.popup(vb.x, vb.y - 26, c.locale === 'ar' ? 'إبداع!' : 'BRAVO!', '#FFF3C4');
+    for (let i = 0; i < 3; i++) {
+      helpers.emit({ x: vb.x + (i - 1) * 10, y: vb.y - 18, vx: (i - 1) * 14, vy: -32 - i * 4, color: '#FFD84D', size: 6, life: 1.5, gravity: -4, kind: 'note' });
+    }
+    return 'other';
+  }
   if (c.level.id === 'beyond' && c.isPlayingViolin && Math.hypot(c.wx - c.playerX, c.wy - (c.playerY - 68)) <= 54) {
     helpers.sfx('vine');
     for (let i = 0; i < 4; i++) {

@@ -106,7 +106,7 @@ canvas {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: #101c2c;
+  background: transparent;
   direction: ltr;
   touch-action: none;
   user-select: none;
@@ -120,7 +120,13 @@ canvas {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   cursor: grab;
-  background: #4B74C8;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+
+.game-canvas-ready {
+  opacity: 1;
 }
 
 .game-canvas:active { cursor: grabbing; }

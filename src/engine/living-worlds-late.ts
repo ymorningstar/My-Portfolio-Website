@@ -1,59 +1,11 @@
 import type { WorldLevel } from '../data/levels';
 import type { LivingAssets } from './assetLoader';
-import type { SfxName } from './audio';
 import { propTapBounce } from './living-taps';
+import type { CatState, LateWorldState, LivingHelpers, LivingPopup, LivingSpark } from './living-types';
+
+export type { CatState, LateWorldState, LivingHelpers, LivingPopup, LivingSpark };
 
 type Ctx = CanvasRenderingContext2D;
-
-export interface LivingSpark {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  color: string;
-  size: number;
-  age: number;
-  life: number;
-  gravity: number;
-  kind: 'pixel' | 'petal' | 'steam' | 'note' | 'popcorn' | 'star' | 'contrail' | 'heart';
-}
-
-export interface LivingPopup {
-  x: number;
-  y: number;
-  text: string;
-  color: string;
-  age: number;
-  life: number;
-}
-
-export interface CatState {
-  initialized: boolean;
-  x: number;
-  vx: number;
-  facing: -1 | 1;
-  idleTime: number;
-  hopTimer: number;
-  pouncePhase?: 'idle' | 'crouch' | 'leap';
-  pounceProgress?: number;
-}
-
-export interface LateWorldState {
-  cat: CatState;
-  gramophoneTimer: number;
-  popcornTimer: number;
-  easelTimer: number;
-  clapperTriggered: boolean;
-  trophyFlashAt: number;
-}
-
-export interface LivingHelpers {
-  drawGrounded: (ctx: Ctx, img: HTMLCanvasElement | undefined | null, centerX: number, groundY: number, targetH: number, flipX?: boolean, alpha?: number) => void;
-  drawOwlOnLamp: (ctx: Ctx, owlFrames: HTMLCanvasElement[], lampCenterX: number, capTopY: number, cameraX: number, width: number, time: number, seed: number) => void;
-  emit: (p: Omit<LivingSpark, 'age'>) => void;
-  popup: (x: number, y: number, text: string, color?: string) => void;
-  sfx: (name: SfxName) => void;
-}
 
 const px = (n: number) => Math.round(n);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -62,12 +14,98 @@ const onScreen = (x: number, w: number, viewW: number, pad = 220) => x + w >= -p
 export function createLateWorldState(): LateWorldState {
   return {
     cat: { initialized: false, x: 86, vx: 0, facing: 1, idleTime: 0, hopTimer: 0 },
+    violinBird: { phase: 'absent', x: 0, y: 0, vx: 0, vy: 0, facing: -1, playTimer: 0 },
     gramophoneTimer: 0,
     popcornTimer: 0,
     easelTimer: 0,
     clapperTriggered: false,
     trophyFlashAt: -10,
   };
+}
+
+/** Updates the tiny World 1-5 songbird that swoops down onto Youssif's violin scroll whenever he plays. */
+export function updateViolinBird(
+  state: LateWorldState,
+  worldId: WorldLevel['id'],
+  isPlayingViolin: boolean,
+  playerX: number,
+  playerFeetY: number,
+  playerFacing: -1 | 1,
+  dt: number,
+) {
+  const vb = state.violinBird;
+  if (worldId !== 'beyond') {
+    vb.phase = 'absent';
+    vb.playTimer = 0;
+    return;
+  }
+  const perchX = playerX + playerFacing * 23;
+  const perchY = playerFeetY - 64;
+  if (isPlayingViolin) {
+    vb.playTimer += dt;
+    if (vb.phase === 'absent' && vb.playTimer >= 0.45) {
+      vb.phase = 'arriving';
+      vb.x = perchX + playerFacing * 88;
+      vb.y = perchY - 96;
+      vb.facing = -playerFacing as -1 | 1;
+    } else if (vb.phase === 'arriving') {
+      const dx = perchX - vb.x;
+      const dy = perchY - vb.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) {
+        vb.phase = 'perched';
+        vb.x = perchX;
+        vb.y = perchY;
+      } else {
+        const step = Math.min(dist, 165 * dt);
+        vb.x += (dx / dist) * step;
+        vb.y += (dy / dist) * step;
+        vb.facing = dx >= 0 ? 1 : -1;
+      }
+    } else if (vb.phase === 'perched') {
+      vb.x = perchX;
+      vb.y = perchY;
+      vb.facing = -playerFacing as -1 | 1;
+    } else if (vb.phase === 'leaving') {
+      vb.phase = 'arriving';
+      vb.facing = -playerFacing as -1 | 1;
+    }
+  } else {
+    vb.playTimer = 0;
+    if (vb.phase === 'arriving' || vb.phase === 'perched') {
+      vb.phase = 'leaving';
+      vb.facing = playerFacing;
+      vb.vx = playerFacing * 116;
+      vb.vy = -108;
+    } else if (vb.phase === 'leaving') {
+      vb.x += vb.vx * dt;
+      vb.y += vb.vy * dt;
+      vb.vy = Math.max(-175, vb.vy - 18 * dt);
+      if (vb.y < -70) vb.phase = 'absent';
+    }
+  }
+}
+
+/** Draws the songbird perched delicately on Youssif's violin scroll (or flying in/out) IN FRONT of Youssif. */
+export function drawViolinBird(
+  ctx: Ctx,
+  assets: LivingAssets,
+  state: LateWorldState,
+  worldId: WorldLevel['id'],
+  cameraX: number,
+  width: number,
+  time: number,
+  helpers: LivingHelpers,
+) {
+  if (worldId !== 'beyond') return;
+  const vb = state.violinBird;
+  if (vb.phase === 'absent' || assets.birdFrames.length < 3) return;
+  const sx = vb.x - cameraX;
+  if (!onScreen(sx - 30, 60, width) || vb.y < -60) return;
+  const flying = vb.phase !== 'perched';
+  const idx = flying ? 1 + (Math.floor(time * 13) % 2) : 0;
+  const swayY = vb.phase === 'perched' ? Math.round(Math.sin(time * 4.4) * 1.4) : 0;
+  helpers.drawGrounded(ctx, assets.birdFrames[idx], sx, vb.y + swayY, flying ? 22 : 20, vb.facing < 0);
 }
 
 /** Updates stateful World 1-4 & 1-5 interactions (gramophone, easel, trophy, popcorn, clapperboard, orange cat AI). */
@@ -328,7 +366,8 @@ export function drawCatCompanion(
     return;
   }
   if (pouncePhase === 'leap' && assets.catPounceFrames[1]?.width) {
-    helpers.drawGrounded(ctx, assets.catPounceFrames[1], screenX, groundY + 1 - totalLift, 60, state.cat.facing < 0);
+    const hopOffsetX = Math.sin((state.cat.pounceProgress ?? 0) * Math.PI) * 14 * state.cat.facing;
+    helpers.drawGrounded(ctx, assets.catPounceFrames[1], screenX + hopOffsetX, groundY + 1 - totalLift, 60, state.cat.facing < 0);
     return;
   }
 
@@ -342,5 +381,7 @@ export function drawCatCompanion(
     frameIndex = cycle > 1.8 && cycle < 3.1 ? 1 : 0;
   }
   const targetH = moving ? 44 : 50;
-  helpers.drawGrounded(ctx, frames[frameIndex], screenX, groundY + 1 - totalLift, targetH, state.cat.facing < 0);
+  // Paw-lick frame has a curved tail tip extending lower than haunches, so +3 seats both feet flush on pavement
+  const footSeat = frameIndex === 1 ? 3 : 1;
+  helpers.drawGrounded(ctx, frames[frameIndex], screenX, groundY + footSeat - totalLift, targetH, state.cat.facing < 0);
 }

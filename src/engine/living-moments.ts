@@ -2,7 +2,7 @@ import type { WorldLevel } from '../data/levels';
 import type { Locale } from '../data/types';
 import type { LivingAssets } from './assetLoader';
 import { propTapBounce, recordPropTap } from './living-taps';
-import type { LateWorldState, LivingHelpers } from './living-worlds-late';
+import type { LateWorldState, LivingHelpers } from './living-types';
 
 type Ctx = CanvasRenderingContext2D;
 const px = (n: number) => Math.round(n);
@@ -13,7 +13,7 @@ const NEON_404_X = 2795;
 const META_ARCADE_X = 795;
 const BUTTERFLY_HOME_X = 4295;
 const CARPET_START_X = 240;
-const CARPET_END_X = 1350;
+const CARPET_END_X = 700;
 
 export interface CavernBat {
   perchX: number;
@@ -297,6 +297,7 @@ export function updateMoments(
     } else if (m.catPounce === 'crouch') {
       m.catPounceTimer += dt;
       cat.facing = m.butterflyX >= cat.x ? 1 : -1;
+      cat.idleTime = 0;
       if (m.catPounceTimer >= 0.45) {
         m.catPounce = 'leap';
         m.catPounceTimer = 0;
@@ -306,6 +307,8 @@ export function updateMoments(
       }
     } else if (m.catPounce === 'leap') {
       m.catPounceTimer += dt;
+      cat.facing = m.butterflyX >= cat.x ? 1 : -1;
+      cat.idleTime = 0;
       if (m.catPounceTimer >= 0.55) {
         m.catPounce = 'idle';
         m.catPounceTimer = 0;
@@ -475,7 +478,7 @@ export function drawMomentsSkyAndFloor(
       ctx.fillStyle = glow;
       ctx.fillRect(px(bx - 14), px(m.butterflyY - 14), 28, 28);
       const bfFrame = assets.butterflyFrames[Math.floor(time * 7.5) % 2];
-      helpers.drawGrounded(ctx, bfFrame, bx, m.butterflyY + 8, 16, m.butterflyFacing < 0);
+      helpers.drawGrounded(ctx, bfFrame, bx, m.butterflyY + 7, 13, m.butterflyFacing < 0);
     }
   }
 }

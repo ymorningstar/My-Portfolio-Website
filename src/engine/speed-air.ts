@@ -5,19 +5,25 @@ interface DustMote {
   vy: number;
   born: number;
   life: number;
-  size: number;
+  w: number;
+  h: number;
   alpha: number;
+  warm: boolean;
 }
 
+const BAND_TOP = 152;
+const BAND_BOTTOM = 8;
+const MOTE_CAP = 56;
+
 /**
- * Classic subtle pale-ash drifting air motes around/behind Youssif's vertical silhouette (~1.25x character height):
- * spawns gently while running in varied slow directions and fades out smoothly when standing still.
+ * Cinematic ambient air-speed motes & ultra-delicate micro-breeze wisps across Youssif's vertical band:
+ * drifts smoothly ahead of and behind him while running, and fades out completely when standing still.
  */
 export class SpeedAirParticles {
   private motes: DustMote[] = [];
   private spawnTimer = 0;
   private energy = 0;
-  private seed = 1;
+  private seed = 17;
 
   reset() {
     this.motes = [];
@@ -30,55 +36,84 @@ export class SpeedAirParticles {
     return this.seed / 4294967296;
   }
 
+  private spawnMote(cameraX: number, viewWidth: number, groundY: number, playerVx: number, time: number): DustMote {
+    const angle = this.nextRand() * Math.PI * 2;
+    const speed = 5 + this.nextRand() * 11;
+    const bandSpan = BAND_TOP - BAND_BOTTOM;
+    const kindRoll = this.nextRand();
+    const isWisp = kindRoll > 0.90;
+    const isMicro = kindRoll < 0.24;
+    const w = isWisp ? (this.nextRand() > 0.5 ? 4 : 3) : isMicro ? 1 : 2;
+    const h = isWisp ? 1 : w;
+    return {
+      x: cameraX - 24 + this.nextRand() * (viewWidth + 48),
+      y: groundY - BAND_BOTTOM - this.nextRand() * bandSpan,
+      vx: Math.cos(angle) * speed - playerVx * (isWisp ? 0.14 : 0.06),
+      vy: Math.sin(angle) * (speed * 0.72) - 0.8,
+      born: time,
+      life: isWisp ? 0.65 + this.nextRand() * 0.45 : 1.15 + this.nextRand() * 0.95,
+      w,
+      h,
+      alpha: isWisp ? 0.22 + this.nextRand() * 0.16 : 0.26 + this.nextRand() * 0.24,
+      warm: this.nextRand() > 0.7,
+    };
+  }
+
   updateAndDraw(
     ctx: CanvasRenderingContext2D,
-    playerX: number,
-    playerY: number,
-    playerHeight: number,
     playerVx: number,
     cameraX: number,
+    viewWidth: number,
+    groundY: number,
+    scale: number,
     dt: number,
     time: number,
   ) {
     const speedRatio = Math.min(1, Math.abs(playerVx) / 235);
-    const rate = speedRatio > this.energy ? 5.5 : 3.2;
+    const rate = speedRatio > this.energy ? 6.8 : 5.4;
     this.energy += (speedRatio - this.energy) * (1 - Math.exp(-dt * rate));
 
-    if (this.energy > 0.14) {
+    if (speedRatio > 0.08 && this.energy > 0.08) {
       this.spawnTimer += dt;
-      const interval = 0.095 - this.energy * 0.055;
-      while (this.spawnTimer >= interval && this.motes.length < 34) {
+      const interval = 0.052 - this.energy * 0.032;
+      while (this.spawnTimer >= interval && this.motes.length < MOTE_CAP) {
         this.spawnTimer -= interval;
-        const angle = this.nextRand() * Math.PI * 2;
-        const speed = 7 + this.nextRand() * 14;
-        const bandHeight = playerHeight * 1.28;
-        this.motes.push({
-          x: playerX + 16 + (this.nextRand() - 0.5) * 78 - Math.sign(playerVx || 1) * (14 + this.nextRand() * 26),
-          y: playerY + playerHeight - 10 - this.nextRand() * bandHeight,
-          vx: Math.cos(angle) * speed - (playerVx * 0.06),
-          vy: Math.sin(angle) * speed - 4,
-          born: time,
-          life: 0.72 + this.nextRand() * 0.58,
-          size: this.nextRand() > 0.68 ? 3 : 2,
-          alpha: 0.28 + this.energy * 0.34,
-        });
+        this.motes.push(this.spawnMote(cameraX, viewWidth, groundY, playerVx, time));
       }
+    } else {
+      this.spawnTimer = 0;
     }
 
     this.motes = this.motes.filter((m) => time - m.born < m.life);
+    if (this.energy < 0.015 && speedRatio < 0.05) {
+      this.motes = [];
+      return;
+    }
     if (!this.motes.length) return;
+
+    const minX = cameraX - 40;
+    const maxX = cameraX + viewWidth + 40;
+    const span = viewWidth + 80;
 
     ctx.save();
     for (const m of this.motes) {
       const age = time - m.born;
-      const t = age / m.life;
-      const fadeIn = Math.min(1, t / 0.16);
-      const fadeOut = Math.max(0, 1 - Math.pow(t, 1.35));
-      const drawX = Math.round(m.x + m.vx * age - cameraX);
-      const drawY = Math.round(m.y + m.vy * age);
-      ctx.globalAlpha = m.alpha * fadeIn * fadeOut * (0.25 + this.energy * 0.75);
-      ctx.fillStyle = '#D9DDE3';
-      ctx.fillRect(drawX, drawY, m.size, m.size);
+      const t = Math.max(0, Math.min(1, age / m.life));
+      const envelope = Math.sin(t * Math.PI) * this.energy;
+      if (envelope <= 0.01) continue;
+      let wx = m.x + m.vx * age;
+      if (wx < minX) {
+        m.x += span;
+        wx += span;
+      } else if (wx > maxX) {
+        m.x -= span;
+        wx -= span;
+      }
+      const drawX = Math.round((wx - cameraX) * scale);
+      const drawY = Math.round((m.y + m.vy * age) * scale);
+      ctx.globalAlpha = m.alpha * envelope;
+      ctx.fillStyle = m.warm ? '#ECE6D8' : '#E2E5EB';
+      ctx.fillRect(drawX, drawY, m.w, m.h);
     }
     ctx.restore();
   }

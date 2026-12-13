@@ -1,0 +1,48 @@
+# Youssif Abdelfattah (Morningstar) — Full Specification
+
+> Interactive NES-style five-world HTML5 Canvas portfolio built by Youssif Abdelfattah in Cairo, Egypt. Supports full bilingual rendering in English (`en`) and Arabic (`ar` with RTL layout).
+
+## Identity & Links
+
+- Full Name: Youssif Abdelfattah (known professionally as Youssif Morningstar)
+- Location: Cairo, Egypt
+- Email: hi@youssif.is-a.dev
+- Website: https://youssif.is-a.dev/
+- GitHub: https://github.com/ymorningstar
+- Repository: https://github.com/ymorningstar/My-Portfolio-Website
+- Résumé PDF: https://youssif.is-a.dev/Youssif-Abdelfattah-CV.pdf
+
+## Education & Background
+
+- B.Sc. in Business Information Systems — Helwan University (Sep 2023 – Sep 2027, expected).
+- Languages: Arabic (Native), English (Fluent), Spanish (B1), German (B1).
+- Chess: 2300 Rapid / 2490 Bullet rating (Top 0.1%).
+- Cinema & Media: 4,000+ films watched; Creative Media & VFX production since 2021 (Premiere Pro, DaVinci Resolve, After Effects, Blender, Maya, Figma).
+
+## Flagship Ventures & Engineering Work
+
+### Voidex AI (Founder & Lead Engineer · May 2026 – Present)
+- Multi-tenant digital commerce SaaS serving 150+ merchants at 0% platform transaction fees.
+- Features Paymob (test/live mode toggle), InstaPay verification workflows, Passkey/WebAuthn & TOTP authentication, automated watermarking, and CSRF-hardened APIs.
+
+### CodePulse (Creator · Dec 2026 – Present)
+- Local-first AI & static-analysis code auditing CLI & MCP Server with 2,000+ downloads and 98.7% F1 benchmark accuracy.
+- Supports 36 Tree-sitter language grammars, AST/SMT formal verification checks, and 52 MCP tools.
+- Source: https://github.com/codepulse-oss/CodePulse
+
+### Automotive Dealership Platform
+- Production web commerce & inventory platform engineered for end-to-end dealership operations.
+
+## Five-World Interactive Experience
+
+1. **1-1 Origin (Cairo Sunrise):** Personal identity, Helwan BIS education, 4 language coin challenges (`AR`, `EN`, `ES B1`, `DE B1`), Newton's apple physics gag, Cairo Tower skyline, Giza Pyramids, flying plane, and blooming sakura tree.
+2. **1-2 Engine Room (Midnight Tech Metropolis):** Rising skill towers (`AI & Formal Proofs`, `Full-Stack & Cloud`, `DevOps & Architecture`), Hyperloop bullet train viaduct, self-healing `404 ERROR -> 200 OK` neon sign, AI scout drone, neural brain pedestal, and astronomy telescope.
+3. **1-3 Underground Pipe (Cyber Vaults):** Vaulted security architecture, clickable CRT terminals (single tap toggles Retro CRT Television mode; Konami code also supported), 5 Linux distro pedestals (`Fedora`, `Kali`, `Ubuntu`, `Parrot`, `RHEL`), startled cavern bats, and interactive credentials treasure chest.
+4. **1-4 Showcase (Royal Twilight Gallery):** Procedural unrolling red carpet, museum oil paintings, live `Portfolio-ception!` meta arcade cabinet, golden trophy pedestal, classical gramophone, and interactive project showcase gates.
+5. **1-5 Beyond the Code (Golden-Hour Ruins & Castle Plaza):** Violin grove performance (`Experience`), cinema marquee, 3-car Pixel Garage (`2020 BMW i8`, `1959 Chevy Impala`, `1962 Pontiac`), orange ginger cat companion chasing a golden butterfly, hidden 2500-Elo mate-in-2 chess knight puzzle (`1. Qa8!! Qd4 2. Re3#`), flagpole finale with multi-shape 8-bit confetti, and sky-integrated contact form (`KEEP IT REAL`).
+
+## Interactive Technical Architecture
+
+- Engine: React 19, TypeScript, Vite 7, custom fixed-timestep (`FIXED_DT`) 2D Canvas renderer at 240p/640p pixel scale with lossless WebP sprite atlases (`~948 KB` total assets).
+- Audio: Howler.js soundtrack with 5 custom-looped 8-bit chiptune tracks (`world-1.mp3`..`world-5.mp3`), smooth crossfades, and 15 authentic NES WAV sound effects.
+- Accessibility: Complete EN/AR localization, screen-reader semantics, Boring Mode static résumé toggle, and keyboard + touch split controls.
