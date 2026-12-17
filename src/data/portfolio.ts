@@ -181,9 +181,10 @@ export const portfolio = {
     },
     {
       id: 'education',
-      title: 'Education',
+      title: 'Studio & Distinctions',
       issuers: [
-        'B.Sc. Business Information Systems — Helwan University (Sep 2023 – Sep 2027, Expected)',
+        'StarShift Tech (starshift.tech) — Founder & Principal Architect',
+        'Competitive Chess — 2300 Rapid & 2490 Bullet (Top 0.1% Globally)',
       ],
     },
   ] satisfies CredentialGroup[],

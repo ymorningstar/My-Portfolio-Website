@@ -396,12 +396,12 @@ const CREDENTIAL_SCROLLS: readonly { title: { en: string; ar: string }; items: r
     ],
   },
   {
-    title: { en: 'SYSTEMS · BUSINESS · BIS', ar: 'الأنظمة والأعمال والجامعة' },
+    title: { en: 'SYSTEMS · FULL-STACK · CLOUD', ar: 'الأنظمة والتطوير والسحابة' },
     items: [
       { en: 'Red Hat RHEL', ar: 'Red Hat RHEL' },
       { en: 'Full Stack Open', ar: 'Full Stack Open' },
+      { en: 'Harvard CS50 · Linux Found.', ar: 'Harvard CS50 · Linux Found.' },
       { en: 'YC Startup School · Wharton', ar: 'YC Startup School · Wharton' },
-      { en: 'Helwan Univ. BIS', ar: 'جامعة حلوان · BIS' },
     ],
   },
 ];

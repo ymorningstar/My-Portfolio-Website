@@ -48,11 +48,11 @@ export const exhibits: readonly Exhibit[] = [
     lines: [both('Driven by precision, wonder, and deep love for humanity and life.', 'يحركه الفضول ودقة الهندسة وحب عميق للإنسان والحياة.')],
   },
   {
-    id: 'origin-education', world: 'origin', chapter: '1-1', x: 2820, icon: 'file', accent: '#FFD88A',
-    title: both('Helwan University', 'جامعة حلوان'),
-    meta: both('B.Sc. Business Information Systems', 'بكالوريوس نظم معلومات الأعمال'),
-    chips: [chip('Sep 2023 – Sep 2027', 'سبتمبر ٢٠٢٣ – سبتمبر ٢٠٢٧')],
-    lines: [both('Expected Graduation · Systems, business & software engineering.', 'تخرّج متوقع · نظم المعلومات وإدارة الأعمال والبرمجيات.')],
+    id: 'origin-education', world: 'origin', chapter: '1-1', x: 2820, icon: 'spark', accent: '#FFD88A',
+    title: both('StarShift Tech', 'ستار شيفت تِك'),
+    meta: both('AI · Cloud SaaS · AppSec Studio', 'ذكاء اصطناعي · سحابة · أمن تطبيقات'),
+    chips: [chip('starshift.tech · Cairo', 'starshift.tech · القاهرة')],
+    lines: [both('Shipping autonomous AI agents, EdTech & formal verification from Egypt.', 'بناء وكلاء الذكاء الاصطناعي وتقنيات التعليم والتحقق الأمني من مصر للعالم.')],
   },
   {
     id: 'origin-business', world: 'origin', chapter: '1-1', x: 3420, icon: 'tower', accent: '#F5C97B',
@@ -143,8 +143,8 @@ export const exhibits: readonly Exhibit[] = [
   {
     id: 'security-credentials', world: 'underground', chapter: '1-3', x: 4578, icon: 'file', accent: '#FFDC8D',
     title: both('Credentials Vault', 'خزانة الاعتمادات'),
-    meta: both('AI · Security · Full-Stack · BIS', 'ذكاء · أمن · تطوير · جامعة حلوان'),
-    lines: [both('DeepLearning.AI · Stanford ML · MIT 6.S191 · Red Hat · Helwan BIS.', 'DeepLearning.AI · Stanford · MIT · Red Hat · حلوان BIS.')],
+    meta: both('100+ Verified Technical Credentials', '+١٠٠ شهادة واعتماد تقني موثق'),
+    lines: [both('DeepLearning.AI · Stanford ML · MIT 6.S191 · Red Hat · PortSwigger WSA.', 'DeepLearning.AI · Stanford · MIT · Red Hat · PortSwigger WSA.')],
   },
   {
     id: 'security-purple', world: 'underground', chapter: '1-3', x: 5740, icon: 'shield', accent: '#77E7B2',

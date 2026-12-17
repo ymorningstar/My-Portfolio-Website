@@ -12,9 +12,10 @@
 - Repository: https://github.com/ymorningstar/My-Portfolio-Website
 - Résumé PDF: https://youssif.is-a.dev/Youssif-Abdelfattah-CV.pdf
 
-## Education & Background
+## Studio & Background
 
-- B.Sc. in Business Information Systems — Helwan University (Sep 2023 – Sep 2027, expected).
+- Founder & Principal Architect at StarShift Tech (https://starshift.tech/) — building AI, cloud software, and education technologies from Cairo, Egypt.
+- Credentials: 100+ verified technical credentials across DeepLearning.AI, Stanford Online, MIT 6.S191, PortSwigger, Red Hat, and Y Combinator Startup School.
 - Languages: Arabic (Native), English (Fluent), Spanish (B1), German (B1).
 - Chess: 2300 Rapid / 2490 Bullet rating (Top 0.1%).
 - Cinema & Media: 4,000+ films watched; Creative Media & VFX production since 2021 (Premiere Pro, DaVinci Resolve, After Effects, Blender, Maya, Figma).
@@ -35,7 +36,7 @@
 
 ## Five-World Interactive Experience
 
-1. **1-1 Origin (Cairo Sunrise):** Personal identity, Helwan BIS education, 4 language coin challenges (`AR`, `EN`, `ES B1`, `DE B1`), Newton's apple physics gag, Cairo Tower skyline, Giza Pyramids, flying plane, and blooming sakura tree.
+1. **1-1 Origin (Cairo Sunrise):** Personal identity, StarShift Tech studio sign, 4 language coin challenges (`AR`, `EN`, `ES B1`, `DE B1`), Newton's apple physics gag, Cairo Tower skyline, Giza Pyramids, flying plane, and blooming sakura tree.
 2. **1-2 Engine Room (Midnight Tech Metropolis):** Rising skill towers (`AI & Formal Proofs`, `Full-Stack & Cloud`, `DevOps & Architecture`), Hyperloop bullet train viaduct, self-healing `404 ERROR -> 200 OK` neon sign, AI scout drone, neural brain pedestal, and astronomy telescope.
 3. **1-3 Underground Pipe (Cyber Vaults):** Vaulted security architecture, clickable CRT terminals (single tap toggles Retro CRT Television mode; Konami code also supported), 5 Linux distro pedestals (`Fedora`, `Kali`, `Ubuntu`, `Parrot`, `RHEL`), startled cavern bats, and interactive credentials treasure chest.
 4. **1-4 Showcase (Royal Twilight Gallery):** Procedural unrolling red carpet, museum oil paintings, live `Portfolio-ception!` meta arcade cabinet, golden trophy pedestal, classical gramophone, and interactive project showcase gates.
